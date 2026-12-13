@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --color-gold: #D4B07A;
+  --color-gold-hover: #E2C391;
+  --color-surface: #141416;
+  --color-border: #242428;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #0B0B0C;
+  color: #F5F2EB;
+  margin: 0;
+  min-width: 320px;
+}

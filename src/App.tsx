@@ -1,26 +1,45 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { StoreProvider } from './context/StoreContext';
+import { Header } from './components/Header';
+import { SearchModal } from './components/SearchModal';
+import { CartDrawer } from './components/CartDrawer';
+import { AuthModal } from './components/AuthModal';
+import { PerfumeDetailModal } from './components/PerfumeDetailModal';
+import { HomePage } from './pages/HomePage';
+import { ShopPage } from './pages/ShopPage';
+import { AIAdvisorPage } from './pages/AIAdvisorPage';
+import { WishlistPage } from './pages/WishlistPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AdminPage } from './pages/AdminPage';
+import './App.css';
 
-function App() {
-  const [count, setCount] = useState(0)
-
+function AppShell() {
   return (
     <>
-      <section id="center">
-        <div className="hero">
-          <h1>asadadada</h1>
-          
-
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
+      <Header />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/katalog" element={<ShopPage />} />
+        <Route path="/savjetnik" element={<AIAdvisorPage />} />
+        <Route path="/lista-zelja" element={<WishlistPage />} />
+        <Route path="/profil" element={<ProfilePage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <SearchModal />
+      <PerfumeDetailModal />
+      <CartDrawer />
+      <AuthModal />
     </>
-  )
+  );
 }
 
-export default App
+export default function App() {
+  return (
+    <BrowserRouter>
+      <StoreProvider>
+        <AppShell />
+      </StoreProvider>
+    </BrowserRouter>
+  );
+}
