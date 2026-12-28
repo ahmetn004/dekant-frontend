@@ -3,51 +3,91 @@ import { useState } from 'react';
 import type { Product, ProductVariant } from '../types/perfume';
 import { getDecantVariants, getOriginalVariant, isBottleAvailable } from '../types/perfume';
 import { useStore } from '../context/StoreContext';
+import { formatPrice, pricePerMl } from '../lib/format';
+import { SizePicker } from './SizePicker';
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
   const { addToCart, wishlistIds, toggleWishlist, setSelectedProduct } = useStore();
-  const variants = getDecantVariants(product);
-  const [selected, setSelected] = useState<ProductVariant>(variants[0] ?? getOriginalVariant(product)!);
+  const original = getOriginalVariant(product);
+  const variants: ProductVariant[] = [...getDecantVariants(product), ...(original ? [original] : [])];
+  const [selected, setSelected] = useState<ProductVariant | null>(variants[0] ?? null);
+  const [added, setAdded] = useState(false);
   const available = isBottleAvailable(product);
   const wished = wishlistIds.includes(product._id);
 
+  const add = () => {
+    if (!selected) return;
+    addToCart(product, selected);
+    setAdded(true);
+    window.setTimeout(() => setAdded(false), 1600);
+  };
+
   return (
-    <article className="product-card">
-      <button className="product-image" onClick={() => setSelectedProduct(product)}>
-        {product.images?.[0] ? <img src={product.images[0]} alt={product.name} /> : <div className="image-placeholder">DEKANTCE</div>}
-        {!available && <span className="sold-out">Rasprodato</span>}
-        <span className="concentration">{product.concentration}</span>
-      </button>
-      <button className={`wish-button ${wished ? 'active' : ''}`} onClick={() => void toggleWishlist(product._id)} aria-label="Lista želja">
-        <Heart size={18} fill={wished ? 'currentColor' : 'none'} />
-      </button>
-      <div className="product-info">
-        <button className="product-name" onClick={() => setSelectedProduct(product)}>
-          <span>{product.brand}</span>
-          <h3>{product.name}</h3>
-        </button>
-        <div className="rating"><Star size={13} fill="currentColor" /> {product.ratingAverage?.toFixed(1) ?? '5.0'} <small>({product.ratingCount ?? 0})</small></div>
-        <div className="variant-row">
-          {variants.map((variant) => (
-            <button
-              key={variant._id ?? `${variant.volumeMl}`}
-              className={selected._id === variant._id ? 'active' : ''}
-              onClick={() => setSelected(variant)}
-              disabled={!available}
-            >
-              {variant.volumeMl}ml
-            </button>
-          ))}
-          {getOriginalVariant(product) && (
-            <button className={selected.type === 'original' ? 'active' : ''} onClick={() => setSelected(getOriginalVariant(product)!)} disabled={!available}>
-              Bočica
-            </button>
+    <article className={`product-card ${available ? '' : 'is-out'}`}>
+      <div className="card-media">
+        <button type="button" className="card-image" onClick={() => setSelectedProduct(product)} aria-label={`Detalji: ${product.name}`}>
+          {product.images?.[0] ? (
+            <img
+              src={product.images[0]}
+              alt=""
+              width={600}
+              height={750}
+              loading={priority ? 'eager' : 'lazy'}
+              decoding="async"
+            />
+          ) : (
+            <span className="image-fallback" aria-hidden="true">{product.name.slice(0, 1)}</span>
           )}
+        </button>
+        {!available && <span className="tag tag-out">Nema na stanju</span>}
+        <button
+          type="button"
+          className={`icon-btn wish-btn ${wished ? 'on' : ''}`}
+          onClick={() => void toggleWishlist(product._id)}
+          aria-pressed={wished}
+          aria-label={wished ? `Ukloni ${product.name} sa liste želja` : `Sačuvaj ${product.name} na listu želja`}
+        >
+          <Heart size={18} fill={wished ? 'currentColor' : 'none'} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="card-body">
+        <p className="card-brand">{product.brand}</p>
+        <h3 className="card-name">
+          <button type="button" onClick={() => setSelectedProduct(product)}>{product.name}</button>
+        </h3>
+        <p className="card-meta">
+          <span>{product.concentration}</span>
+          {product.ratingCount > 0 && (
+            <span className="rating" aria-label={`Ocjena ${product.ratingAverage.toFixed(1)} od 5, ${product.ratingCount} recenzija`}>
+              <Star size={13} fill="currentColor" aria-hidden="true" />
+              {product.ratingAverage.toFixed(1)}
+              <span className="muted">({product.ratingCount})</span>
+            </span>
+          )}
+        </p>
+
+        {variants.length > 0 && (
+          <SizePicker
+            name={`card-${product._id}`}
+            variants={variants}
+            value={selected}
+            onChange={setSelected}
+            disabled={!available}
+            compact
+          />
+        )}
+
+        <div className="card-buy">
+          <p className="card-price">
+            <strong>{selected ? formatPrice(selected.price) : '—'}</strong>
+            {selected && <span>{formatPrice(pricePerMl(selected))} / ml</span>}
+          </p>
+          <button type="button" className="btn btn-dark btn-sm" disabled={!available || !selected} onClick={add}>
+            {!available ? 'Rasprodato' : added ? 'Dodano' : 'U korpu'}
+          </button>
         </div>
-        <div className="product-buy">
-          <strong>€ {selected?.price?.toFixed(2)}</strong>
-          <button disabled={!available} onClick={() => addToCart(product, selected)}>Dodaj u korpu</button>
-        </div>
+        <span className="sr-only" aria-live="polite">{added ? `${product.name} dodan u korpu` : ''}</span>
       </div>
     </article>
   );
