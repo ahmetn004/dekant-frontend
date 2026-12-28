@@ -48,6 +48,7 @@ function Prijava() {
         {nova && <p className="podaci">{PRAVILO}</p>}
         <p className="pogresno" role="alert">{pogresno}</p>
         <button className="dugme" disabled={radi}>{nova ? 'Napravi nalog' : 'Prijavi se'}</button>
+        {nova && <p className="sitno">Pravljenjem naloga prihvataš <Link to="/uslovi">Uslove korišćenja</Link> i <Link to="/licenca">Licencu</Link>. Šta radimo sa podacima piše u <Link to="/privatnost">Politici privatnosti</Link>.</p>}
       </form>
     </div>
   );

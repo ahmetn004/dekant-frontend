@@ -13,6 +13,10 @@ import { AIAdvisorPage } from './pages/AIAdvisorPage';
 import { WishlistPage } from './pages/WishlistPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
+import { UsloviPage } from './pages/UsloviPage';
+import { PovratPage } from './pages/PovratPage';
+import { PrivatnostPage } from './pages/PrivatnostPage';
+import { LicencaPage } from './pages/LicencaPage';
 
 function NovaStrana() {
   const { pathname } = useLocation();
@@ -52,6 +56,10 @@ function AppShell() {
         <Route path="/lista-zelja" element={<WishlistPage />} />
         <Route path="/profil" element={<ProfilePage />} />
         <Route path="/admin" element={<AdminPage />} />
+        <Route path="/uslovi" element={<UsloviPage />} />
+        <Route path="/povrat" element={<PovratPage />} />
+        <Route path="/privatnost" element={<PrivatnostPage />} />
+        <Route path="/licenca" element={<LicencaPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {pathname !== '/admin' && <Footer />}

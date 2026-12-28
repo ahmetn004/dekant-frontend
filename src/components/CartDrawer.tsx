@@ -98,6 +98,7 @@ function Korpa({ zatvori }: { zatvori: () => void }) {
         <div className="zbir" id="zbir">
           <div className="malo"><span>Dostava</span><span>{cijenaDostave ? rsd(cijenaDostave) : 'Besplatna'}</span></div>
           <div><span>Ukupno</span><b>{rsd(cartTotal + cijenaDostave)}</b></div>
+          {dostava && <p className="sitno">Slanjem narudžbe obavezuješ se da platiš ukupan iznos i prihvataš <Link to="/uslovi" onClick={zatvori}>Uslove korišćenja</Link>. Od kupovine možeš odustati u roku od 14 dana, uz <Link to="/povrat#odustanak" onClick={zatvori}>izuzetak za otvorenu zapečaćenu robu</Link>. <Link to="/privatnost" onClick={zatvori}>Politika privatnosti</Link></p>}
           <button className="dugme" type="button" disabled={salje} onClick={() => void dalje()}>
             {salje ? 'Šaljem' : dostava ? 'Pošalji narudžbu' : 'Nastavi na narudžbu'}
           </button>
