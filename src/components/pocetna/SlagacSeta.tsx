@@ -14,14 +14,14 @@ const dekant = (p: Product, ml: number) => p.variants.find((v) => v.type === 'de
 
 /** Kupac bira dekante, a popust raste sa brojem parfema. Pragove određuje admin. */
 export function SlagacSeta() {
-  const { products, setDiscounts, available, addSet, notify } = useStore();
+  const { products, setDiscounts, available, addSet, notify, jeAdmin } = useStore();
   const [izbor, setIzbor] = useState<{ id: string; ml: number }[]>([]);
   const [novi, setNovi] = useState('');
   const [upit, setUpit] = useState('');
   const [pol, setPol] = useState<Gender | ''>('');
   const [tip, setTip] = useState<HouseType | ''>('');
   const [koliko, setKoliko] = useState(PO);
-  if (!setDiscounts.length) return null;
+  if (jeAdmin || !setDiscounts.length) return null;
 
   const najvise = Math.max(3, ...setDiscounts.map((a) => a.minItems)), najmanje = Math.min(...setDiscounts.map((a) => a.minItems));
   const stavke = izbor.flatMap(({ id, ml }): Dekant[] => {

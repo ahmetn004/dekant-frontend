@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { Order, Product } from '../types/perfume';
 import { useStore } from '../context/StoreContext';
 import { adminApi, orderApi } from '../services/api';
@@ -13,7 +13,9 @@ const JEZICCI = { porudzbine: 'Porudžbine', parfemi: 'Parfemi', akcija: 'Akcija
 
 function Panel() {
   const { refreshProducts, logout, notify } = useStore();
-  const [jezicak, setJezicak] = useState<keyof typeof JEZICCI>('porudzbine');
+  // dio panela je u adresi, da veze sa strane Moj nalog i osvježavanje otvore pravi jezičak
+  const [adresa, setAdresa] = useSearchParams();
+  const dio = adresa.get('dio') ?? '', jezicak = (dio in JEZICCI ? dio : 'porudzbine') as keyof typeof JEZICCI;
   const [narudzbe, setNarudzbe] = useState<Order[]>([]);
   const [parfemi, setParfemi] = useState<Product[]>([]);
 
@@ -45,9 +47,9 @@ function Panel() {
       </div>
       <div className="brojke">{brojke.map(([b, t]) => <div key={t}><b>{b}</b>{t}</div>)}</div>
       <div className="jezicci" role="group" aria-label="Dio panela">
-        {(Object.entries(JEZICCI) as [keyof typeof JEZICCI, string][]).map(([k, t]) => <button key={k} type="button" aria-pressed={jezicak === k} onClick={() => setJezicak(k)}>{t}</button>)}
+        {(Object.entries(JEZICCI) as [keyof typeof JEZICCI, string][]).map(([k, t]) => <button key={k} type="button" aria-pressed={jezicak === k} onClick={() => setAdresa({ dio: k }, { replace: true })}>{t}</button>)}
       </div>
-      {jezicak === 'porudzbine' && <Porudzbine lista={narudzbe} naIzmjenu={(id, izmjena) => setNarudzbe((l) => l.map((n) => (n._id === id ? { ...n, ...izmjena } : n)))} />}
+      {jezicak === 'porudzbine' && <Porudzbine lista={narudzbe} parfemi={parfemi} naIzmjenu={(id, izmjena) => setNarudzbe((l) => l.map((n) => (n._id === id ? { ...n, ...izmjena } : n)))} />}
       {jezicak === 'parfemi' && <Parfemi lista={parfemi} osvjezi={osvjeziParfeme} />}
       {jezicak === 'akcija' && <Akcija />}
       {jezicak === 'korisnici' && <Korisnici />}

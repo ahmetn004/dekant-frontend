@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { Gender, HouseType, Order, OrderItem, Product, ProductVariant, ScentFamily } from '../types/perfume';
+import type { Gender, HouseType, Order, Product, ProductVariant, ScentFamily } from '../types/perfume';
 
 export const rsd = (iznos: number) => `${Math.round(iznos).toLocaleString('de-DE')} RSD`;
 
@@ -27,8 +27,8 @@ export const DOSTAVA = 500;
 export const kratkaVelicina = (v: ProductVariant) => (v.type === 'original' ? `Boca ${v.volumeMl} ml` : `${v.volumeMl} ml`);
 export const velicina = (v: Pick<ProductVariant, 'type' | 'volumeMl'>) =>
   v.type === 'original' ? `cijela boca ${v.volumeMl} ml` : `dekant ${v.volumeMl} ml`;
-export const stavkaTekst = (s: OrderItem) => `${s.name}, ${s.type === 'original' ? 'boca ' : ''}${s.volumeMl} ml × ${s.quantity}${s.setId ? ' (set)' : ''}`;
 export const brojNarudzbe = (o: Order) => o._id.slice(-6).toUpperCase();
+export const komada = (o: Order) => o.items.reduce((a, s) => a + s.quantity, 0);
 export const parfema = (n: number) => (n === 1 ? '1 parfem' : `${n} parfema`);
 
 export const bezKvacica = (s: string) =>

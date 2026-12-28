@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import type { Order } from '../../types/perfume';
+import type { Order, Product } from '../../types/perfume';
 import { orderApi } from '../../services/api';
 import { useStore } from '../../context/StoreContext';
-import { STATUS, bezKvacica, brojNarudzbe, datum, greska, rsd, stavkaTekst } from '../../lib/format';
+import { Slicice, StavkeNarudzbe } from '../StavkeNarudzbe';
+import { STATUS, bezKvacica, brojNarudzbe, datum, greska, komada, parfema, rsd } from '../../lib/format';
 
 type Stanje = Order['status'];
 // Isti prelazi koje dozvoljava server
@@ -11,7 +12,7 @@ const DALJE: Record<Stanje, Stanje[]> = {
 };
 const RADNJA: Partial<Record<Stanje, string>> = { potvrdjeno: 'Potvrdi', poslato: 'Pošalji', isporuceno: 'Isporuči' };
 
-export function Porudzbine({ lista, naIzmjenu }: { lista: Order[]; naIzmjenu: (id: string, izmjena: Partial<Order>) => void }) {
+export function Porudzbine({ lista, parfemi, naIzmjenu }: { lista: Order[]; parfemi: Product[]; naIzmjenu: (id: string, izmjena: Partial<Order>) => void }) {
   const { notify, refreshProducts } = useStore();
   const [stanje, setStanje] = useState<Stanje | ''>('');
   const [q, setQ] = useState('');
@@ -48,7 +49,12 @@ export function Porudzbine({ lista, naIzmjenu }: { lista: Order[]; naIzmjenu: (i
           <article className="porudzbina" key={n._id}>
             <div><b>{broj}</b><span>{datum(n.createdAt)}</span></div>
             <div className="kupacP"><b>{a.fullName}</b><span>{a.street}, {a.postalCode} {a.city}, {a.country}</span><span>{a.phone}</span></div>
-            <div className="stavkeP">{n.items.map((s, i) => <span key={i}>{stavkaTekst(s)}</span>)}{n.note && <span>Napomena: {n.note}</span>}</div>
+            <div className="stavkeP">
+              <details className="sklopi">
+                <summary><b>{parfema(komada(n))}</b><Slicice stavke={n.items} parfemi={parfemi} /></summary>
+                <StavkeNarudzbe stavke={n.items} parfemi={parfemi} />
+              </details>
+              {n.note && <span>Napomena: {n.note}</span>}</div>
             <div className="iznos"><b>{rsd(n.totalPrice)}</b><span>{n.paymentMethod === 'kartica' ? 'Karticom' : 'Pouzećem'}</span></div>
             <div className="rukuj">
               <select aria-label={`Stanje porudžbine ${broj}`} value={n.status} disabled={!DALJE[n.status].length} onChange={(e) => void promijeni(n, e.target.value as Stanje)}>

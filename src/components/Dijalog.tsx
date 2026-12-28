@@ -6,8 +6,6 @@ interface Props {
   naZatvori: () => void;
   id: string;
   naslov: string;
-  /** Klik pored dijaloga ga zatvara. Isključeno kod formi, da se unos ne izgubi. */
-  klikPored?: boolean;
   dugme?: boolean;
   children: ReactNode;
 }
@@ -19,7 +17,7 @@ const Sadrzaj = memo(
 );
 
 /** Ugrađeni <dialog>: pregledač sam drži fokus unutra i vraća ga pri zatvaranju. Animacije su u styles/dodatno.css. */
-export function Dijalog({ otvoren, naZatvori, id, naslov, klikPored = true, dugme = true, children }: Props) {
+export function Dijalog({ otvoren, naZatvori, id, naslov, dugme = true, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [prikazan, setPrikazan] = useState(otvoren);
   if (otvoren && !prikazan) setPrikazan(true);
@@ -51,7 +49,12 @@ export function Dijalog({ otvoren, naZatvori, id, naslov, klikPored = true, dugm
         setPrikazan(false);
         if (otvoren) naZatvori();
       }}
-      onMouseDown={(e) => { if (klikPored && otvoren && e.target === ref.current) naZatvori(); }}
+      onMouseDown={(e) => {
+        if (!otvoren || e.target !== ref.current) return;
+        // traka za skrolovanje i ivica pripadaju dijalogu, pa se gleda da li je klik stvarno pored njega
+        const r = ref.current.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) naZatvori();
+      }}
     >
       {prikazan && (
         <Sadrzaj zivo={otvoren}>

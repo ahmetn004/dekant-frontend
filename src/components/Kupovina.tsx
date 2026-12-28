@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Product } from '../types/perfume';
 import { kratkaVelicina, rsd, velicine } from '../lib/format';
+import { useStore } from '../context/StoreContext';
 import { DodajDugme } from './DodajDugme';
 import { Srce } from './Srce';
 
@@ -9,6 +10,7 @@ const NOTE = [['Prvo', 'top'], ['Zatim', 'heart'], ['Na kraju', 'base']] as cons
 
 /** Note, izbor veličine i dugme za korpu. Isti blok je u 3D katalogu i u detaljima. */
 export function Kupovina({ product, naVelicinu, children }: { product: Product; naVelicinu?: (ml: number) => void; children?: ReactNode }) {
+  const { jeAdmin } = useStore();
   const sve = velicine(product);
   const naStanju = sve.filter((v) => v.stock > 0);
   const [izabrana, setIzabrana] = useState<string>();
@@ -32,13 +34,15 @@ export function Kupovina({ product, naVelicinu, children }: { product: Product; 
           </button>
         ))}
       </div>
-      <div className="akcije">
-        {v
-          ? <DodajDugme product={product} variant={v} klasa="dugme" tekst="Dodaj u korpu" naDodano={() => naVelicinu?.(v.volumeMl)} />
-          : <button type="button" className="dugme" disabled>Nema na stanju</button>}
-        <Srce product={product} />
-        {children}
-      </div>
+      {(!jeAdmin || children) && (
+        <div className="akcije">
+          {!jeAdmin && (v
+            ? <DodajDugme product={product} variant={v} klasa="dugme" tekst="Dodaj u korpu" naDodano={() => naVelicinu?.(v.volumeMl)} />
+            : <button type="button" className="dugme" disabled>Nema na stanju</button>)}
+          <Srce product={product} />
+          {children}
+        </div>
+      )}
     </>
   );
 }

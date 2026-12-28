@@ -162,11 +162,13 @@ function useStoreValue() {
   const setQty = (id: string, qty: number) =>
     qty < 1 ? removeLine(id) : setStored((prev) => prev.map((l) => (l.id === id && 'qty' in l ? { ...l, qty: Math.min(MAX_QTY, qty) } : l)));
 
+  /** Vraća ulogu prijavljenog. */
   const login = async (email: string, password: string) => {
     const { role } = await authApi.login(email, password);
     // ono što je gost označio prije prijave prelazi na nalog, osim kod admina koji nema omiljene
     if (role !== 'admin') await Promise.allSettled(wishlistIds.map((id) => wishlistApi.add(id)));
     await refreshUser();
+    return role;
   };
   const register = async (payload: RegisterData) => {
     await authApi.register(payload);
@@ -209,8 +211,10 @@ function useStoreValue() {
     setDiscounts, refreshSetDiscounts,
     cart, cartTotal, cartCount, available, addToCart, addSet, removeLine, setQty, submitOrder, lastOrderId,
     wishlistIds, toggleWishlist,
-    // dok se ne zna ko je prijavljen srca se ne crtaju, da adminu ne bljesnu pri učitavanju
-    imaOmiljene: !authLoading && user?.role !== 'admin',
+    // Admin ne kupuje: nema korpu, set ni omiljene. Dok se ne zna ko je prijavljen nije ni jedno ni drugo,
+    // pa se ta dugmad još ne vide i adminu ne bljesnu pri učitavanju.
+    jeAdmin: user?.role === 'admin',
+    jeKupac: user ? user.role !== 'admin' : !authLoading,
     isCartOpen, setIsCartOpen, isSearchOpen, setIsSearchOpen,
     selectedProduct: products.find((p) => p._id === selectedId) ?? null,
     setSelectedProduct: (p: Product | null) => setSelectedId(p?._id ?? null),

@@ -70,11 +70,13 @@ dialog[data-zatvara]{animation:prozorVan .2s ease-in forwards}dialog[data-zatvar
 #korpa[open]{animation:korpa .42s cubic-bezier(.2,.85,.25,1) backwards}#korpa[data-zatvara]{animation:korpaVan .26s cubic-bezier(.5,0,.85,.4) forwards}
 #detalj[open]:not([data-zatvara])>img{animation:slikaUlaz .8s cubic-bezier(.2,.8,.2,1) backwards}
 #detalj[open]:not([data-zatvara])>.tijelo>*{animation:tekstUlaz .45s cubic-bezier(.2,.8,.2,1) .1s backwards}
+#uredi[open]{animation-duration:.46s}#uredi[open]:not([data-zatvara]) .fotka>:is(img,.bezSlike){animation:slikaUlaz .8s cubic-bezier(.2,.8,.2,1) backwards}
+#uredi[open]:not([data-zatvara]) :is(h2,.polja>*){animation:tekstUlaz .45s cubic-bezier(.2,.8,.2,1) .08s backwards}#uredi[open]:not([data-zatvara]) .polja>:nth-child(n+5){animation-delay:.15s}#uredi[open]:not([data-zatvara]) .polja>:nth-child(n+12){animation-delay:.22s}
 @keyframes prozor{from{opacity:0;transform:translateY(30px) scale(.95)}}@keyframes prozorVan{to{opacity:0;transform:translateY(18px) scale(.97)}}
 @keyframes korpa{from{transform:translateX(100%)}}@keyframes korpaVan{to{transform:translateX(100%)}}
 @keyframes pozadina{from{opacity:0}}@keyframes pozadinaVan{to{opacity:0}}
 @keyframes slikaUlaz{from{opacity:0;transform:scale(1.07)}}@keyframes tekstUlaz{from{opacity:0;transform:translateY(14px)}}
-@media (max-width:720px){#detalj[open]{animation-name:odozdo}#detalj[data-zatvara]{animation:dole .24s cubic-bezier(.5,0,.85,.4) forwards}}
+@media (max-width:720px){:is(#detalj,#uredi)[open]{animation-name:odozdo}:is(#detalj,#uredi)[data-zatvara]{animation:dole .24s cubic-bezier(.5,0,.85,.4) forwards}}
 @keyframes odozdo{from{transform:translateY(100%)}}@keyframes dole{to{transform:translateY(100%)}}
 @media (prefers-reduced-motion:reduce){dialog::backdrop{animation:none!important}}
 

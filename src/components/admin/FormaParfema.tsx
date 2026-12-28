@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import type { Gender, HouseType, Product, ProductVariant, ScentFamily } from '../../types/perfume';
 import { productApi } from '../../services/api';
 import { useStore } from '../../context/StoreContext';
@@ -56,7 +57,7 @@ function Pregled3D({ blob, boja, naBoju }: { blob: Blob; boja: string; naBoju: (
   return <figure className="pregled3d"><div style={{ background: `radial-gradient(circle at 60% 45%, ${boja}66, #0a0b0d 75%)` }}><img src={slika} alt="Izrezana boca" /></div><figcaption>Ovako se uklapa u 3D katalogu</figcaption></figure>;
 }
 
-function Forma({ product: x, kuce, naKraj }: { product: Product | null; kuce: string[]; naKraj: (poruka?: string) => Promise<void> }) {
+function Forma({ product: x, kuce, izmjenaRef, naKraj }: { product: Product | null; kuce: string[]; izmjenaRef: RefObject<boolean>; naKraj: (poruka?: string) => Promise<void> }) {
   const dekant = (ml: number) => x?.variants.find((v) => v.type === 'dekant' && v.volumeMl === ml);
   const boca = x?.variants.find((v) => v.type === 'original');
   // Novi parfem dobija nasumičnu zalihu, koja se može promijeniti prije čuvanja.
@@ -69,7 +70,12 @@ function Forma({ product: x, kuce, naKraj }: { product: Product | null; kuce: st
     c5: String(dekant(5)?.price ?? ''), k5: zaliha(dekant(5), 10, 40), c10: String(dekant(10)?.price ?? ''), k10: zaliha(dekant(10), 5, 25),
     bml: String(boca?.volumeMl ?? 100), cb: String(boca?.price ?? ''), kb: zaliha(boca, 1, 8),
   }));
+  const [pocetno] = useState(f);
   const [slika, setSlika] = useState<{ blob: Blob; url: string } | null>(null);
+  useEffect(() => {
+    izmjenaRef.current = !!slika || JSON.stringify(f) !== JSON.stringify(pocetno);
+    return () => { izmjenaRef.current = false; };
+  }, [izmjenaRef, slika, f, pocetno]);
   // boju dima predlaže slika, dok je admin sam ne izabere
   const [predlozena, setPredlozena] = useState(x ? null : BOJA_DIMA);
   const [prevuci, setPrevuci] = useState(false);
@@ -159,10 +165,23 @@ function Forma({ product: x, kuce, naKraj }: { product: Product | null; kuce: st
 /** product: null znači novi parfem, undefined da je forma zatvorena */
 export function FormaParfema({ product, kuce, zatvori, naSacuvano }: { product: Product | null | undefined; kuce: string[]; zatvori: () => void; naSacuvano: () => Promise<void> }) {
   const { notify } = useStore();
+  const izmjenaRef = useRef(false);
+  const [pita, setPita] = useState(false);
+  const odustani = () => { setPita(false); zatvori(); void naSacuvano(); };
   return (
-    <Dijalog id="uredi" naslov={product ? 'Uredi parfem' : 'Novi parfem'} klikPored={false} otvoren={product !== undefined} naZatvori={() => { zatvori(); void naSacuvano(); }}>
-      <Forma product={product ?? null} kuce={kuce} naKraj={async (t) => { await naSacuvano(); zatvori(); if (t) notify(t); }} />
-    </Dijalog>
+    <>
+      <Dijalog id="uredi" naslov={product ? 'Uredi parfem' : 'Novi parfem'} otvoren={product !== undefined} naZatvori={() => { if (izmjenaRef.current) setPita(true); else odustani(); }}>
+        <Forma product={product ?? null} kuce={kuce} izmjenaRef={izmjenaRef} naKraj={async (t) => { await naSacuvano(); setPita(false); zatvori(); if (t) notify(t); }} />
+      </Dijalog>
+      <Dijalog id="odbaci" naslov="Nesačuvane izmjene" dugme={false} otvoren={pita} naZatvori={() => setPita(false)}>
+        <h2>Izmjene nisu sačuvane</h2>
+        <p>Ako sada zatvoriš, ono što je upisano se gubi.</p>
+        <div>
+          <button type="button" className="obrub" onClick={odustani}>Odbaci</button>
+          <button type="button" className="dugme" onClick={() => setPita(false)}>Nastavi</button>
+        </div>
+      </Dijalog>
+    </>
   );
 }
 

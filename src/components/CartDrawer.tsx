@@ -108,7 +108,8 @@ function Korpa({ zatvori }: { zatvori: () => void }) {
 }
 
 export function CartDrawer() {
-  const { isCartOpen, setIsCartOpen } = useStore();
+  const { isCartOpen, setIsCartOpen, jeAdmin } = useStore();
   const zatvori = () => setIsCartOpen(false);
+  if (jeAdmin) return null;
   return <Dijalog id="korpa" naslov="Korpa" otvoren={isCartOpen} naZatvori={zatvori}><Korpa zatvori={zatvori} /></Dijalog>;
 }

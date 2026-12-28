@@ -6,13 +6,14 @@ import { leti } from '../lib/pokret';
 interface Props { product: Product; variant: ProductVariant; klasa: string; tekst: string; opis?: string; naDodano?: () => void }
 
 export function DodajDugme({ product, variant, klasa, tekst, opis, naDodano }: Props) {
-  const { addToCart } = useStore();
+  const { addToCart, jeAdmin, jeKupac } = useStore();
   const [dodano, setDodano] = useState(false);
   const tajmer = useRef(0);
   useEffect(() => () => clearTimeout(tajmer.current), []);
+  if (jeAdmin) return null;
   return (
     <button
-      type="button" className={klasa} aria-label={opis}
+      type="button" className={klasa} style={{ visibility: jeKupac ? undefined : 'hidden' }} aria-label={opis}
       onClick={(e) => {
         naDodano?.();
         if (!addToCart(product, variant)) return;

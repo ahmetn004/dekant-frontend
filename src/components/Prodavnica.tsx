@@ -14,7 +14,7 @@ const uVelicini = (p: Product, v: Velicina): ProductVariant | undefined =>
 
 /** Svi parfemi sa filterima. Ista strana prikazuje i omiljene. */
 export function Prodavnica({ samoOmiljeni = false }: { samoOmiljeni?: boolean }) {
-  const { products, loadingProducts, productsError, refreshProducts, wishlistIds, setDiscounts } = useStore();
+  const { products, loadingProducts, productsError, refreshProducts, wishlistIds, setDiscounts, jeAdmin } = useStore();
   const [adresa, setAdresa] = useSearchParams();
   const [f, setF] = useState(PRAZNO);
   const [ml, setMl] = useState<Velicina>(5);
@@ -98,7 +98,7 @@ export function Prodavnica({ samoOmiljeni = false }: { samoOmiljeni?: boolean })
           <button type="button" className="obrub" id="otvoriFiltere" onClick={() => setOtvoreno(true)}>Filteri{aktivni.length > 0 && ` (${aktivni.length})`}</button>
         </div>
       </div>
-      {!samoOmiljeni && setDiscounts.length > 0 && <Link className="trakaSet" to="/#set"><b>Složi set dekanata po nižoj cijeni</b><span>Izaberi parfeme i popust se sam obračuna</span></Link>}
+      {!samoOmiljeni && !jeAdmin && setDiscounts.length > 0 && <Link className="trakaSet" to="/#set"><b>Složi set dekanata po nižoj cijeni</b><span>Izaberi parfeme i popust se sam obračuna</span></Link>}
       <div className="raspored">
         <form id="filteri" className={otvoreno ? 'otvoreno' : undefined} aria-label="Filteri" onSubmit={(e) => { e.preventDefault(); setOtvoreno(false); }} onKeyDown={(e) => { if (e.key === 'Escape') setOtvoreno(false); }}>
           {jedan('pol', 'Za koga', POL, pol, (p) => p.gender, (v) => uAdresu('pol', v))}
