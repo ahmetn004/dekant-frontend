@@ -1,0 +1,65 @@
+import { useState } from 'react';
+import type { Order } from '../../types/perfume';
+import { orderApi } from '../../services/api';
+import { useStore } from '../../context/StoreContext';
+import { STATUS, bezKvacica, brojNarudzbe, datum, greska, rsd, stavkaTekst } from '../../lib/format';
+
+type Stanje = Order['status'];
+// Isti prelazi koje dozvoljava server
+const DALJE: Record<Stanje, Stanje[]> = {
+  'na cekanju': ['potvrdjeno', 'otkazano'], potvrdjeno: ['poslato', 'otkazano'], poslato: ['isporuceno', 'otkazano'], isporuceno: [], otkazano: [],
+};
+const RADNJA: Partial<Record<Stanje, string>> = { potvrdjeno: 'Potvrdi', poslato: 'Pošalji', isporuceno: 'Isporuči' };
+
+export function Porudzbine({ lista, naIzmjenu }: { lista: Order[]; naIzmjenu: (id: string, izmjena: Partial<Order>) => void }) {
+  const { notify, refreshProducts } = useStore();
+  const [stanje, setStanje] = useState<Stanje | ''>('');
+  const [q, setQ] = useState('');
+
+  const promijeni = async (n: Order, status: Stanje) => {
+    try {
+      await orderApi.updateStatus(n._id, status);
+      naIzmjenu(n._id, { status });
+      notify(`Porudžbina ${brojNarudzbe(n)}: ${STATUS[status].toLowerCase()}.`);
+      if (status === 'otkazano') void refreshProducts(); // zaliha se vratila
+    } catch (err) { notify(greska(err)); }
+  };
+  const plati = async (n: Order, isPaid: boolean) => {
+    try { await orderApi.setPaid(n._id, isPaid); naIzmjenu(n._id, { isPaid }); notify(isPaid ? 'Označeno kao plaćeno.' : 'Označeno kao neplaćeno.'); }
+    catch (err) { notify(greska(err)); }
+  };
+  const vidljive = lista.filter((n) => (!stanje || n.status === stanje)
+    && bezKvacica(`${brojNarudzbe(n)} ${n.shippingAddress.fullName} ${n.shippingAddress.city} ${n.shippingAddress.phone}`).includes(bezKvacica(q.trim())));
+
+  return (
+    <>
+      <div className="trakaA">
+        <div className="cipovi" id="pStanja" role="group" aria-label="Stanje">
+          {(Object.entries({ '': 'Sve', ...STATUS }) as [Stanje | '', string][]).map(([k, t]) => (
+            <button key={k} type="button" aria-pressed={stanje === k} onClick={() => setStanje(k)}>{t} <small>{lista.filter((n) => !k || n.status === k).length}</small></button>
+          ))}
+        </div>
+        <label className="polje">Traži<input type="search" placeholder="Broj, ime ili grad" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+      </div>
+      {vidljive.length === 0 && <p className="nema">Nema porudžbina za ovaj izbor.</p>}
+      {vidljive.map((n) => {
+        const a = n.shippingAddress, broj = brojNarudzbe(n), sljedece = DALJE[n.status][0];
+        return (
+          <article className="porudzbina" key={n._id}>
+            <div><b>{broj}</b><span>{datum(n.createdAt)}</span></div>
+            <div className="kupacP"><b>{a.fullName}</b><span>{a.street}, {a.postalCode} {a.city}, {a.country}</span><span>{a.phone}</span></div>
+            <div className="stavkeP">{n.items.map((s, i) => <span key={i}>{stavkaTekst(s)}</span>)}{n.note && <span>Napomena: {n.note}</span>}</div>
+            <div className="iznos"><b>{rsd(n.totalPrice)}</b><span>{n.paymentMethod === 'kartica' ? 'Karticom' : 'Pouzećem'}</span></div>
+            <div className="rukuj">
+              <select aria-label={`Stanje porudžbine ${broj}`} value={n.status} disabled={!DALJE[n.status].length} onChange={(e) => void promijeni(n, e.target.value as Stanje)}>
+                {[n.status, ...DALJE[n.status]].map((s) => <option key={s} value={s}>{STATUS[s]}</option>)}
+              </select>
+              {sljedece ? <button type="button" className="obrub" onClick={() => void promijeni(n, sljedece)}>{RADNJA[sljedece]}</button> : <span />}
+              <label className="red"><input type="checkbox" checked={!!n.isPaid} onChange={(e) => void plati(n, e.target.checked)} />Plaćeno</label>
+            </div>
+          </article>
+        );
+      })}
+    </>
+  );
+}

@@ -1,91 +1,34 @@
-import { Heart, Menu, Search, ShieldCheck, ShoppingBag, UserRound, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
+import { SRCE } from './Srce';
 
-const NAV = [
-  { to: '/', label: 'Početna', end: true },
-  { to: '/katalog', label: 'Katalog', end: false },
-  { to: '/savjetnik', label: 'Pomoć pri izboru', end: false },
-];
+const crta = { viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
 
 export function Header() {
-  const { user, cart, setIsSearchOpen, setIsCartOpen, wishlistIds } = useStore();
-  const location = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-
-  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
-
+  const { user, cartCount, wishlistIds, products, setIsCartOpen, setIsSearchOpen } = useStore();
+  const { pathname } = useLocation();
+  const omiljenih = products.filter((p) => wishlistIds.includes(p._id)).length;
   return (
-    <header className="site-header">
-      <div className="header-inner">
-        <Link className="brand" to="/" rel="home" aria-label="Dekantce, početna">
-          Dekantce
-        </Link>
-
-        <nav className="main-nav" aria-label="Glavna navigacija">
-          {NAV.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end}>{item.label}</NavLink>
-          ))}
-        </nav>
-
-        <button type="button" className="search-trigger" onClick={() => setIsSearchOpen(true)}>
-          <Search size={17} aria-hidden="true" />
-          <span>Traži parfem, brend ili notu</span>
-          <kbd aria-hidden="true">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
-        </button>
-
-        <div className="header-actions">
-          <button type="button" className="icon-btn search-mobile" onClick={() => setIsSearchOpen(true)} aria-label="Pretraga">
-            <Search size={20} aria-hidden="true" />
-          </button>
-          <Link
-            className="icon-btn"
-            to="/lista-zelja"
-            aria-label={wishlistIds.length ? `Lista želja, ${wishlistIds.length} sačuvano` : 'Lista želja'}
-          >
-            <Heart size={20} aria-hidden="true" />
-            {wishlistIds.length > 0 && <span className="count" aria-hidden="true">{wishlistIds.length}</span>}
-          </Link>
-          {user?.role === 'admin' && (
-            <Link className="icon-btn" to="/admin" aria-label="Administracija">
-              <ShieldCheck size={20} aria-hidden="true" />
-            </Link>
-          )}
-          <Link className="icon-btn" to="/profil" aria-label={user ? `Profil, ${user.name}` : 'Prijava i profil'}>
-            <UserRound size={20} aria-hidden="true" />
-          </Link>
-          <button
-            type="button"
-            className="icon-btn cart-btn"
-            onClick={() => setIsCartOpen(true)}
-            aria-label={cartCount ? `Korpa, ${cartCount} artikala` : 'Korpa je prazna'}
-          >
-            <ShoppingBag size={20} aria-hidden="true" />
-            {cartCount > 0 && <span className="count" aria-hidden="true">{cartCount}</span>}
-          </button>
-          <button
-            type="button"
-            className="icon-btn menu-btn"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-nav"
-            aria-label={menuOpen ? 'Zatvori meni' : 'Otvori meni'}
-            onClick={() => setMenuOpen((v) => !v)}
-          >
-            {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
-          </button>
-        </div>
-      </div>
-
-      <nav id="mobile-nav" className={`mobile-nav ${menuOpen ? 'open' : ''}`} aria-label="Meni" hidden={!menuOpen}>
-        {NAV.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.end}>{item.label}</NavLink>
-        ))}
-        <NavLink to="/lista-zelja">Lista želja</NavLink>
-        <NavLink to="/profil">{user ? 'Moj profil' : 'Prijava'}</NavLink>
+    <header id="vrh" className={pathname === '/' ? undefined : 'puna'}>
+      <Link className="znak" to="/#hero">DEKANTCE</Link>
+      <nav aria-label="Glavni meni">
+        <Link to="/#izbor" className="sirok">3D katalog</Link>
+        <NavLink to="/katalog">Parfemi</NavLink>
+        <Link to="/#set" className="sirok">Složi set</Link>
+        <NavLink to="/savjetnik" className="sirok">Savjetnik</NavLink>
+        {user?.role === 'admin' && <NavLink to="/admin" id="adminVeza">Admin</NavLink>}
       </nav>
+      <button type="button" className="ikona trazi" aria-label="Pretraga" onClick={() => setIsSearchOpen(true)}>
+        <svg {...crta}><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.500 15.500 21 21" /></svg>
+      </button>
+      <NavLink className="ikona" to="/lista-zelja" aria-label={omiljenih ? `Omiljeni, ${omiljenih}` : 'Omiljeni'}>
+        <svg {...crta}><path d={SRCE} /></svg>
+        {omiljenih > 0 && <span>{omiljenih}</span>}
+      </NavLink>
+      <NavLink className="ikona" to="/profil" aria-label={user ? `Moj nalog, ${user.name}` : 'Prijava'}>
+        <svg {...crta}><circle cx="12" cy="8" r="4" /><path d="M4 20.500c.8-4 4-6 8-6s7.200 2 8 6" /></svg>
+      </NavLink>
+      <button id="korpaDugme" type="button" onClick={() => setIsCartOpen(true)}>Korpa <span aria-live="polite">{cartCount}</span></button>
     </header>
   );
 }

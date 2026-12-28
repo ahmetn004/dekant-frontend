@@ -1,7 +1,10 @@
 import axios from 'axios';
-import type { AdminStats, Order, Product, Review, UserProfile } from '../types/perfume';
+import type { AdminStats, Order, Product, ProductVariant, Review, SetDiscount, UserProfile } from '../types/perfume';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+
+/** Adresa servera bez /api, za slike iz baze */
+export const API_ORIGIN = new URL(API_URL, window.location.href).origin;
 
 let accessToken: string | null = localStorage.getItem('dekantce_access_token');
 
@@ -148,6 +151,14 @@ export const productApi = {
       pages: data.pages as number,
     };
   },
+  /** Svi vidljivi parfemi. Server šalje najviše 50 odjednom. */
+  async listAll() {
+    const first = await productApi.list({ limit: 50 });
+    const rest = await Promise.all(
+      Array.from({ length: Math.max(0, first.pages - 1) }, (_, i) => productApi.list({ limit: 50, page: i + 2 }))
+    );
+    return [first, ...rest].flatMap((page) => page.items);
+  },
   async getBrands() {
     const { data } = await api.get('/products/brands');
     return data.data as string[];
@@ -166,6 +177,30 @@ export const productApi = {
   },
   async remove(id: string) {
     await api.delete(`/products/${id}`);
+  },
+  async updateVariant(id: string, variantId: string, patch: Partial<ProductVariant>) {
+    const { data } = await api.put(`/products/${id}/variants/${variantId}`, patch);
+    return data.data as Product;
+  },
+  async setImage(id: string, image: Blob) {
+    const form = new FormData();
+    form.append('image', image, 'slika');
+    const { data } = await api.post(`/products/${id}/image`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data.data as Product;
+  },
+};
+
+// --- POPUST ZA SET ---
+export const setDiscountApi = {
+  async list() {
+    const { data } = await api.get('/set-discounts');
+    return data.data as SetDiscount[];
+  },
+  async save(tiers: SetDiscount[]) {
+    const { data } = await api.put('/admin/set-discounts', { tiers });
+    return data.data as SetDiscount[];
   },
 };
 
@@ -189,6 +224,7 @@ export const wishlistApi = {
 export const orderApi = {
   async create(payload: {
     items: { product: string; variantId: string; quantity: number }[];
+    sets?: { product: string; variantId: string }[][];
     shippingAddress: {
       fullName: string;
       phone: string;
@@ -210,6 +246,10 @@ export const orderApi = {
   async listAll(status?: string) {
     const { data } = await api.get('/orders', { params: status ? { status } : {} });
     return data.data as Order[];
+  },
+  async setPaid(id: string, isPaid: boolean) {
+    const { data } = await api.put(`/orders/${id}/payment`, { isPaid });
+    return data.data as Order;
   },
   async updateStatus(id: string, status: Order['status']) {
     const { data } = await api.put(`/orders/${id}/status`, { status });
@@ -237,6 +277,11 @@ export const adminApi = {
   async getStats() {
     const { data } = await api.get('/admin/stats');
     return data.data as AdminStats;
+  },
+  /** I sakriveni parfemi */
+  async listProducts() {
+    const { data } = await api.get('/admin/products');
+    return data.data as Product[];
   },
   async listUsers(search?: string) {
     const { data } = await api.get('/users', { params: search ? { search } : {} });

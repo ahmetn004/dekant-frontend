@@ -1,165 +1,114 @@
-import { Minus, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import type { Order } from '../types/perfume';
 import { useStore } from '../context/StoreContext';
-import { FREE_SHIPPING_FROM, SHIPPING_PRICE, formatPrice } from '../lib/format';
-import { Modal } from './Modal';
+import { BESPLATNA_DOSTAVA_OD, DOSTAVA, brojNarudzbe, greska, rsd, velicina } from '../lib/format';
+import { Dijalog } from './Dijalog';
+import { Foto } from './Foto';
+import { Vijala } from './Vijala';
 
-const FIELDS = [
-  { key: 'fullName', label: 'Ime i prezime', auto: 'name', wide: true },
-  { key: 'phone', label: 'Telefon', auto: 'tel', type: 'tel' },
-  { key: 'street', label: 'Ulica i broj', auto: 'street-address', wide: true },
-  { key: 'city', label: 'Grad', auto: 'address-level2' },
-  { key: 'postalCode', label: 'Poštanski broj', auto: 'postal-code', inputMode: 'numeric' },
-  { key: 'country', label: 'Država', auto: 'country-name', wide: true },
+const POLJA = [
+  { k: 'fullName', naziv: 'Ime i prezime', auto: 'name', min: 2 },
+  { k: 'street', naziv: 'Ulica i broj', auto: 'street-address', min: 3 },
+  { k: 'city', naziv: 'Grad', auto: 'address-level2', min: 2, pola: true },
+  { k: 'postalCode', naziv: 'Poštanski broj', auto: 'postal-code', min: 2, pola: true },
+  { k: 'country', naziv: 'Država', auto: 'country-name', min: 2, pola: true },
+  { k: 'phone', naziv: 'Telefon', auto: 'tel', min: 5, pola: true },
 ] as const;
 
-type FormKey = (typeof FIELDS)[number]['key'];
-
-export function CartDrawer() {
-  const { isCartOpen, setIsCartOpen, cart, updateCartQty, removeFromCart, submitOrder, user, setIsAuthModalOpen } = useStore();
-  const [payment, setPayment] = useState<'pouzecem' | 'kartica'>('pouzecem');
-  const [note, setNote] = useState('');
-  const [form, setForm] = useState<Record<FormKey, string>>({
+function Korpa({ zatvori }: { zatvori: () => void }) {
+  const { user, cart, cartTotal, available, removeLine, setQty, submitOrder, notify } = useStore();
+  const navigate = useNavigate();
+  const [dostava, setDostava] = useState(false);
+  const [salje, setSalje] = useState(false);
+  const [pogresno, setPogresno] = useState('');
+  const [gotova, setGotova] = useState<Order | null>(null);
+  const [nacin, setNacin] = useState<'pouzecem' | 'kartica'>('pouzecem');
+  const [napomena, setNapomena] = useState('');
+  const [f, setF] = useState({
     fullName: user?.name ?? '', phone: user?.phone ?? '', street: user?.address?.street ?? '',
-    city: user?.address?.city ?? '', postalCode: user?.address?.postalCode ?? '', country: user?.address?.country ?? 'Bosna i Hercegovina',
+    city: user?.address?.city ?? '', postalCode: user?.address?.postalCode ?? '', country: user?.address?.country || 'Srbija',
   });
-  const [missing, setMissing] = useState<FormKey[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
+  const cijenaDostave = cartTotal >= BESPLATNA_DOSTAVA_OD ? 0 : DOSTAVA;
 
-  useEffect(() => {
-    if (!user) return;
-    setForm((prev) => ({
-      fullName: prev.fullName || user.name || '',
-      phone: prev.phone || user.phone || '',
-      street: prev.street || user.address?.street || '',
-      city: prev.city || user.address?.city || '',
-      postalCode: prev.postalCode || user.address?.postalCode || '',
-      country: prev.country || user.address?.country || 'Bosna i Hercegovina',
-    }));
-  }, [user]);
-
-  const subtotal = cart.reduce((sum, item) => sum + item.variant.price * item.quantity, 0);
-  const shipping = subtotal >= FREE_SHIPPING_FROM || subtotal === 0 ? 0 : SHIPPING_PRICE;
-  const toFree = Math.max(0, FREE_SHIPPING_FROM - subtotal);
-
-  const close = () => { setIsCartOpen(false); setDone(false); };
-
-  const checkout = async () => {
-    setError('');
-    if (!user) { setIsCartOpen(false); setIsAuthModalOpen(true); return; }
-    const empty = FIELDS.filter((f) => !form[f.key].trim()).map((f) => f.key);
-    setMissing(empty);
-    if (empty.length) { setError('Popunite označena polja za dostavu.'); return; }
-    try {
-      setBusy(true);
-      await submitOrder({ shippingAddress: form, paymentMethod: payment, note });
-      setNote('');
-      setDone(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Narudžba nije poslana. Pokušajte ponovo.');
-    } finally { setBusy(false); }
+  const dalje = async () => {
+    if (!user) { zatvori(); notify('Prijavi se da završiš narudžbu.'); void navigate('/profil', { state: { korpa: true } }); return; }
+    if (!dostava) { setDostava(true); return; }
+    const prazno = POLJA.find((p) => f[p.k].trim().length < p.min);
+    if (prazno) { setPogresno(`Provjeri polje „${prazno.naziv}”.`); document.getElementById(`k-${prazno.k}`)?.focus(); return; }
+    setSalje(true); setPogresno('');
+    try { setGotova(await submitOrder({ shippingAddress: f, paymentMethod: nacin, note: napomena.trim() })); }
+    catch (err) { setPogresno(`Narudžba nije poslana. ${greska(err)}`); }
+    finally { setSalje(false); }
   };
 
+  if (gotova) {
+    return (
+      <>
+        <h2>Korpa</h2>
+        <div id="stavke"><p id="poruka" role="status"><b>Narudžba {brojNarudzbe(gotova)} je zabilježena.</b><br />Ukupno {rsd(gotova.totalPrice)}. Stanje pratiš na strani Moj nalog.</p></div>
+        <div className="zbir"><Link className="dugme" to="/profil" onClick={zatvori}>Moje narudžbe</Link></div>
+      </>
+    );
+  }
+
   return (
-    <Modal open={isCartOpen} onClose={close} title="Korpa" variant="drawer" className="cart-panel">
-      {done ? (
-        <div className="cart-empty">
-          <p className="ts-title big">Narudžba je poslana.</p>
-          <p>Status narudžbe možete pratiti na svom profilu.</p>
-          <Link to="/profil" className="btn btn-dark" onClick={close}>Moje narudžbe</Link>
-        </div>
-      ) : cart.length === 0 ? (
-        <div className="cart-empty">
-          <p className="ts-title big">Korpa je prazna.</p>
-          <p>Dekant od 2 ml je najjeftiniji način da upoznate novi miris.</p>
-          <Link to="/katalog" className="btn btn-dark" onClick={close}>Otvori katalog</Link>
-        </div>
-      ) : (
-        <form className="cart-scroll" onSubmit={(e) => { e.preventDefault(); void checkout(); }} noValidate>
-          <ul className="cart-items">
-            {cart.map((item) => (
-              <li className="cart-item" key={item.variant._id}>
-                {item.product.images?.[0]
-                  ? <img src={item.product.images[0]} alt="" width={72} height={90} loading="lazy" />
-                  : <span className="image-fallback sm" aria-hidden="true">{item.product.name.slice(0, 1)}</span>}
-                <div className="cart-item-info">
-                  <span className="card-brand">{item.product.brand}</span>
-                  <strong>{item.product.name}</strong>
-                  <span className="muted">{item.variant.type === 'original' ? `Bočica ${item.variant.volumeMl} ml` : `Dekant ${item.variant.volumeMl} ml`}</span>
-                  <div className="qty" role="group" aria-label={`Količina za ${item.product.name}`}>
-                    <button type="button" onClick={() => updateCartQty(item.variant._id!, item.quantity - 1)} aria-label="Smanji količinu"><Minus size={14} aria-hidden="true" /></button>
-                    <output aria-live="polite">{item.quantity}</output>
-                    <button type="button" onClick={() => updateCartQty(item.variant._id!, item.quantity + 1)} aria-label="Povećaj količinu"><Plus size={14} aria-hidden="true" /></button>
-                  </div>
-                </div>
-                <div className="cart-item-side">
-                  <strong>{formatPrice(item.variant.price * item.quantity)}</strong>
-                  <button type="button" className="icon-btn sm" onClick={() => removeFromCart(item.variant._id!)} aria-label={`Ukloni ${item.product.name}`}>
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <p className="ship-progress">
-            {toFree > 0
-              ? <>Još <strong>{formatPrice(toFree)}</strong> do besplatne dostave.</>
-              : <>Dostava je besplatna.</>}
-            <span className="bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (subtotal / FREE_SHIPPING_FROM) * 100)}%` }} /></span>
-          </p>
-
-          {user ? (
-            <fieldset className="checkout">
-              <legend>Dostava</legend>
-              <div className="form-grid">
-                {FIELDS.map((f) => (
-                  <label key={f.key} className={`field ${'wide' in f && f.wide ? 'wide' : ''} ${missing.includes(f.key) ? 'invalid' : ''}`}>
-                    <span>{f.label}</span>
-                    <input
-                      value={form[f.key]}
-                      autoComplete={f.auto}
-                      type={'type' in f ? f.type : 'text'}
-                      inputMode={'inputMode' in f ? f.inputMode : undefined}
-                      aria-invalid={missing.includes(f.key)}
-                      onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                    />
-                  </label>
-                ))}
-              </div>
-              <div className="pay" role="radiogroup" aria-label="Način plaćanja">
-                {(['pouzecem', 'kartica'] as const).map((m) => (
-                  <label key={m} className={`pay-option ${payment === m ? 'checked' : ''}`}>
-                    <input type="radio" name="payment" checked={payment === m} onChange={() => setPayment(m)} />
-                    <span>{m === 'pouzecem' ? 'Pouzećem' : 'Karticom'}</span>
-                  </label>
-                ))}
-              </div>
-              <label className="field">
-                <span>Napomena <span className="muted">(nije obavezno)</span></span>
-                <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-              </label>
-            </fieldset>
-          ) : (
-            <p className="notice">Za narudžbu je potrebna prijava. Korpa ostaje sačuvana.</p>
-          )}
-
-          <div className="cart-foot">
-            <dl className="totals">
-              <div><dt>Međuzbir</dt><dd>{formatPrice(subtotal)}</dd></div>
-              <div><dt>Dostava</dt><dd>{shipping === 0 ? 'Besplatna' : formatPrice(shipping)}</dd></div>
-              <div className="grand"><dt>Ukupno</dt><dd>{formatPrice(subtotal + shipping)}</dd></div>
-            </dl>
-            {error && <p className="form-error" role="alert">{error}</p>}
-            <button type="submit" className="btn btn-dark btn-lg block" disabled={busy}>
-              {busy ? 'Šaljemo narudžbu…' : user ? 'Naruči' : 'Prijavi se i naruči'}
-            </button>
+    <>
+      <h2>Korpa</h2>
+      <div id="stavke">
+        {cart.length === 0 && <p>Korpa je prazna. Izaberi parfem iz kataloga.</p>}
+        {cart.map((l) => (l.kind === 'set' ? (
+          <div className="stavka uSet" key={l.id}>
+            <div className="mini" aria-hidden="true">{l.parts.slice(0, 3).map((d) => <Vijala key={d.variant._id} product={d.product} ml={d.variant.volumeMl} />)}</div>
+            <div>
+              <b>Set, {l.parts.length} {l.parts.length < 5 ? 'dekanta' : 'dekanata'}</b>
+              <span>{l.parts.map((d) => `${d.product.name} ${d.variant.volumeMl} ml`).join(', ')}</span>
+              <span>{l.total < l.full && <><s>{rsd(l.full)}</s> </>}{rsd(l.total)}</span>
+            </div>
+            <button type="button" className="obrub" onClick={() => removeLine(l.id)}>Ukloni</button>
           </div>
-        </form>
+        ) : (
+          <div className="stavka" key={l.id}>
+            <Foto product={l.product} sirina={72} visina={92} />
+            <div><b>{l.product.name}</b><span>{velicina(l.variant)}</span><span>{rsd(l.total)}</span></div>
+            <div className="kol">
+              <button type="button" aria-label={`Manje, ${l.product.name}`} onClick={() => setQty(l.id, l.qty - 1)}>−</button>
+              <output>{l.qty}</output>
+              <button type="button" aria-label={`Više, ${l.product.name}`} disabled={available(l.variant) < 1 || l.qty >= 10} onClick={() => setQty(l.id, l.qty + 1)}>+</button>
+            </div>
+          </div>
+        )))}
+        {dostava && cart.length > 0 && (
+          <form id="forma" noValidate onSubmit={(e) => { e.preventDefault(); void dalje(); }}>
+            {POLJA.map((p, i) => (
+              <label key={p.k} className={'pola' in p ? 'pola' : undefined}>{p.naziv}
+                <input id={`k-${p.k}`} autoFocus={i === 0} autoComplete={p.auto} type={p.k === 'phone' ? 'tel' : 'text'} maxLength={100} value={f[p.k]} onChange={(e) => setF({ ...f, [p.k]: e.target.value })} />
+              </label>
+            ))}
+            <label className="polje">Plaćanje
+              <select value={nacin} onChange={(e) => setNacin(e.target.value as typeof nacin)}><option value="pouzecem">Pouzećem</option><option value="kartica">Karticom</option></select>
+            </label>
+            <label>Napomena, ako je imaš<input maxLength={1000} value={napomena} onChange={(e) => setNapomena(e.target.value)} /></label>
+            <button hidden />
+          </form>
+        )}
+        <p className="pogresno" id="poruka" role="alert">{pogresno}</p>
+      </div>
+      {cart.length > 0 && (
+        <div className="zbir" id="zbir">
+          <div className="malo"><span>Dostava</span><span>{cijenaDostave ? rsd(cijenaDostave) : 'Besplatna'}</span></div>
+          <div><span>Ukupno</span><b>{rsd(cartTotal + cijenaDostave)}</b></div>
+          <button className="dugme" type="button" disabled={salje} onClick={() => void dalje()}>
+            {salje ? 'Šaljem' : dostava ? 'Pošalji narudžbu' : 'Nastavi na narudžbu'}
+          </button>
+        </div>
       )}
-    </Modal>
+    </>
   );
+}
+
+export function CartDrawer() {
+  const { isCartOpen, setIsCartOpen } = useStore();
+  const zatvori = () => setIsCartOpen(false);
+  return <Dijalog id="korpa" naslov="Korpa" otvoren={isCartOpen} naZatvori={zatvori}><Korpa zatvori={zatvori} /></Dijalog>;
 }

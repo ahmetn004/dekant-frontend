@@ -1,0 +1,75 @@
+/* Dijelovi kojih nema u originalnom dizajnu, i sitna prilagođavanja za React */
+.preskoci{position:fixed;z-index:80;left:12px;top:-60px;background:var(--svijetla);color:#0b0c0e;padding:12px 18px;border-radius:6px}.preskoci:focus{top:12px}
+body.vrhPun #vrh{background:rgba(7,8,10,.92)}
+header button.ikona{border:0;background:none}
+@media (max-width:430px){header .trazi{display:none}} /* na telefonu nema mjesta, a katalog ima svoju pretragu */
+#obavijest{top:auto;right:auto;margin:0;border:0}
+@media (max-width:760px){.jezicci{overflow-x:auto;scrollbar-width:none}.jezicci button{flex:none;white-space:nowrap}}
+img{height:auto} /* width i height na slici samo čuvaju mjesto, a visinu određuje stil */
+footer{position:relative;z-index:1}
+#scena{opacity:0;transition:opacity .5s}#scena.spremna{opacity:1}
+.note>div{display:contents}
+#dekant .naEtiketi{margin:18px 0 8px}#dekant #cep{text-align:left}
+
+/* parfem bez fotografije */
+.izrezana{object-fit:contain!important;padding:8%;background:radial-gradient(#24282f,#0c0d10 72%)}
+.bezSlike{display:grid;place-items:center;width:100%;height:100%;background:#16191e;color:var(--siva);font-stretch:125%;font-weight:700;font-size:28px}
+.stavka .bezSlike{width:72px;height:92px;border-radius:4px}.tabela .prvi .bezSlike{width:54px;height:68px;border-radius:4px;flex:none}
+#setBiraj .bezSlike{height:auto;aspect-ratio:6/5}#uredi .fotka .bezSlike{height:auto;aspect-ratio:3/4;border-radius:8px;font-size:18px;font-weight:500;font-stretch:100%}
+#uredi .fotka.prevuci .bezSlike{outline:3px dashed var(--ambra)}
+
+/* korpa */
+.zbir .malo{font-size:16px;color:#cdd2d8;margin-bottom:6px}.zbir a.dugme{text-align:center}
+#forma select{height:48px}
+
+/* pretraga */
+#pretraga{width:min(620px,94vw);max-height:86dvh;margin-top:8vh;border-radius:10px;overflow-y:auto;padding:26px}
+#pretraga>.polje{padding-right:104px}#pretraga ul{list-style:none;margin:16px 0 0;padding:0}
+#pretraga li button{display:flex;align-items:center;gap:14px;width:100%;padding:9px 0;border:0;border-top:1px solid var(--linija);background:none;text-align:left}
+#pretraga li button:hover b{color:var(--ambra)}#pretraga li span{color:#cdd2d8}#pretraga li b{display:block;color:var(--svijetla)}#pretraga li .podaci{margin-left:auto;white-space:nowrap}
+#pretraga img,#pretraga .bezSlike{width:48px;height:64px;object-fit:cover;border-radius:4px;flex:none}#pretraga>.podaci{margin-top:16px}
+
+/* detalji: kolona sa slikom ima omjer fotografije (3:4), pa se boca uvijek vidi cijela i na sredini.
+   minmax(0,1fr) za red: dug tekst se skroluje, a ne razvlači sliku. */
+#detalj{--visina:min(760px,92dvh);height:var(--visina);background:#090a0c}
+#detalj[open]{grid-template-columns:min(calc(var(--visina)*.75),50%) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#detalj>img{object-fit:contain;object-position:center}
+#detalj .tijelo{background:var(--ploca)}
+@media (max-width:720px){
+#detalj{--visina:92dvh}#detalj[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:42% minmax(0,1fr)}
+#detalj>img{width:auto;max-width:100%;aspect-ratio:3/4;justify-self:center;object-position:center;mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}}
+.recenzije article{display:flex;justify-content:space-between;align-items:start;gap:14px}.recenzije article p{overflow-wrap:anywhere}.recenzije article .obrub{flex:none}
+#dTijelo .opis{margin-bottom:22px;color:#cdd2d8}
+.recenzije{margin-top:34px;border-top:1px solid var(--linija);padding-top:22px;display:grid;gap:14px}.recenzije h3{font-size:22px}
+.recenzije form{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;align-items:end}.recenzije form .pogresno{grid-column:1/-1}
+@media (max-width:480px){.recenzije form{grid-template-columns:1fr}}
+
+/* nalog */
+.podesavanja{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px;margin-top:56px;align-items:start}.podesavanja form{display:grid;gap:14px}
+@media (max-width:700px){.podesavanja{grid-template-columns:1fr}}
+
+/* savjetnik */
+.savjetnik{display:grid;gap:26px;max-width:760px;margin-bottom:52px}.savjetnik input[type=range]{width:100%;accent-color:var(--ambra)}.savjetnik .grupa b{color:var(--svijetla)}.razlog{margin-bottom:10px}
+
+/* admin, korisnici */
+.korisnici{list-style:none;margin:0;padding:0}.korisnici li{display:grid;grid-template-columns:minmax(0,1fr) 140px 150px;gap:12px;align-items:center;border-top:1px solid var(--linija);padding:14px 0}
+.korisnici span{display:block;overflow-wrap:anywhere}.korisnici select{height:46px;border:1px solid #6b727c;border-radius:6px;background:#0a0b0d;color:var(--svijetla);padding:0 10px}.korisnici :disabled{opacity:.5;cursor:not-allowed}
+@media (max-width:600px){.korisnici li{grid-template-columns:1fr 1fr}.korisnici li>div{grid-column:1/-1}}
+@media (max-width:480px){#dTijelo .vel b{font-size:15px;letter-spacing:-.02em;white-space:normal}}
+
+/* otvaranje i zatvaranje prozora; Dijalog.tsx čeka kraj animacije pa tek onda zatvara */
+dialog[open]{animation:prozor .36s cubic-bezier(.2,.8,.2,1) backwards}dialog[open]::backdrop{animation:pozadina .3s ease-out backwards}
+dialog[data-zatvara]{animation:prozorVan .2s ease-in forwards}dialog[data-zatvara]::backdrop{animation:pozadinaVan .24s ease-in forwards}
+#korpa[open]{animation:korpa .42s cubic-bezier(.2,.85,.25,1) backwards}#korpa[data-zatvara]{animation:korpaVan .26s cubic-bezier(.5,0,.85,.4) forwards}
+#detalj[open]:not([data-zatvara])>img{animation:slikaUlaz .8s cubic-bezier(.2,.8,.2,1) backwards}
+#detalj[open]:not([data-zatvara])>.tijelo>*{animation:tekstUlaz .45s cubic-bezier(.2,.8,.2,1) .1s backwards}
+@keyframes prozor{from{opacity:0;transform:translateY(30px) scale(.95)}}@keyframes prozorVan{to{opacity:0;transform:translateY(18px) scale(.97)}}
+@keyframes korpa{from{transform:translateX(100%)}}@keyframes korpaVan{to{transform:translateX(100%)}}
+@keyframes pozadina{from{opacity:0}}@keyframes pozadinaVan{to{opacity:0}}
+@keyframes slikaUlaz{from{opacity:0;transform:scale(1.07)}}@keyframes tekstUlaz{from{opacity:0;transform:translateY(14px)}}
+@media (max-width:720px){#detalj[open]{animation-name:odozdo}#detalj[data-zatvara]{animation:dole .24s cubic-bezier(.5,0,.85,.4) forwards}}
+@keyframes odozdo{from{transform:translateY(100%)}}@keyframes dole{to{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){dialog::backdrop{animation:none!important}}
+
+/* admin: pregled izrezane boce */
+.pregled3d{margin:14px 0 0}.pregled3d div{display:grid;place-items:center;height:210px;border-radius:8px}#uredi .pregled3d img{width:auto;height:180px;aspect-ratio:auto;object-fit:contain;border-radius:0;background:none}.pregled3d figcaption{margin-top:8px;color:#cdd2d8;font-size:15px}

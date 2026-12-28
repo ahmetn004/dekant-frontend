@@ -1,0 +1,44 @@
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import type { Product } from '../types/perfume';
+import { kratkaVelicina, rsd, velicine } from '../lib/format';
+import { DodajDugme } from './DodajDugme';
+import { Srce } from './Srce';
+
+const NOTE = [['Prvo', 'top'], ['Zatim', 'heart'], ['Na kraju', 'base']] as const;
+
+/** Note, izbor veličine i dugme za korpu. Isti blok je u 3D katalogu i u detaljima. */
+export function Kupovina({ product, naVelicinu, children }: { product: Product; naVelicinu?: (ml: number) => void; children?: ReactNode }) {
+  const sve = velicine(product);
+  const naStanju = sve.filter((v) => v.stock > 0);
+  const [izabrana, setIzabrana] = useState<string>();
+  // najveći dekant na stanju, a ako ga nema onda bilo šta na stanju
+  const v = naStanju.find((x) => x._id === izabrana) ?? naStanju.filter((x) => x.type === 'dekant').at(-1) ?? naStanju[0];
+
+  return (
+    <>
+      <dl className="note">
+        {NOTE.filter(([, k]) => product.notes[k].length > 0).map(([naslov, k]) => (
+          <div key={k}><dt>{naslov}</dt><dd>{product.notes[k].join(', ')}</dd></div>
+        ))}
+      </dl>
+      <div className="vel" role="group" aria-label="Veličina">
+        {sve.map((x) => (
+          <button
+            key={x._id} type="button" disabled={x.stock < 1} aria-pressed={x === v}
+            onClick={() => { setIzabrana(x._id); naVelicinu?.(x.volumeMl); }}
+          >
+            <b>{kratkaVelicina(x)}</b>{x.stock > 0 ? rsd(x.price) : 'Nema na stanju'}
+          </button>
+        ))}
+      </div>
+      <div className="akcije">
+        {v
+          ? <DodajDugme product={product} variant={v} klasa="dugme" tekst="Dodaj u korpu" naDodano={() => naVelicinu?.(v.volumeMl)} />
+          : <button type="button" className="dugme" disabled>Nema na stanju</button>}
+        <Srce product={product} />
+        {children}
+      </div>
+    </>
+  );
+}

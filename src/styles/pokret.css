@@ -1,0 +1,22 @@
+/* Dugmad: na prelazak se pune parfemom, na klik ide talas, pritisak ih blago spusta */
+.dugme,.obrub,.vel button,.cipovi button,#korpaDugme,#setBiraj button{position:relative;overflow:hidden;transition:transform .18s cubic-bezier(.3,1.4,.5,1),background-color .25s,border-color .25s,color .25s,opacity .2s}
+.dugme,.obrub,#korpaDugme{isolation:isolate}
+.dugme:hover,.obrub:hover{background:var(--svijetla)}
+.obrub:hover{background:rgba(7,8,10,.4);color:#0b0c0e;border-color:var(--ambra)}
+.dugme::before,.obrub::before,#korpaDugme::before{content:"";position:absolute;z-index:-1;left:-15%;width:130%;top:calc(100% + 22px);height:170%;border-radius:50% 50% 0 0/26px 26px 0 0;background:linear-gradient(#f0b865,#dd9336 70%);transform:translateY(0) rotate(-5deg);transition:transform .55s cubic-bezier(.25,.8,.3,1)}
+.brisi::before{background:#e2766d}
+#korpaDugme:hover{color:#0b0c0e;border-color:var(--ambra)}
+@media (hover:hover){.dugme:not(:disabled):hover::before,.obrub:not(:disabled):hover::before,#korpaDugme:hover::before{transform:translateY(calc(-84% - 22px)) rotate(0)}}
+:is(.dugme,.obrub):focus-visible::before{transform:translateY(calc(-84% - 22px)) rotate(0)}.obrub:focus-visible{color:#0b0c0e}
+:is(.dugme,.obrub,.vel button,.cipovi button,#korpaDugme,#setBiraj button):not(:disabled):active{transform:scale(.955)}
+.vel button:not(:disabled):hover,.cipovi button:not(:disabled):hover{border-color:var(--ambra)}
+.vel button[aria-pressed=true],.cipovi button[aria-pressed=true]{animation:izabrano .34s cubic-bezier(.3,1.4,.5,1)}
+@keyframes izabrano{from{transform:scale(.93)}}
+.talas{position:absolute;border-radius:50%;pointer-events:none;background:rgba(226,160,74,.55);animation:talas .6s ease-out forwards}
+@keyframes talas{from{transform:scale(0);opacity:1}to{transform:scale(1);opacity:0}}
+.kap{position:fixed;left:-11px;top:-11px;z-index:70;width:22px;height:22px;border-radius:0 50% 50% 50%;background:linear-gradient(135deg,#ffd391,#cf7f22);pointer-events:none}
+:is(a,button).tiho,header nav a{text-decoration:none!important;background:linear-gradient(currentColor,currentColor) 0 calc(100% - 9px)/100% 1px no-repeat;transition:background-size .3s}
+header nav a{background-size:0 1px;background-position:0 calc(100% - 7px)}header nav a:hover,header nav a[aria-current=page]{background-size:100% 1px}
+:is(a,button).tiho:hover{background-size:0 1px;background-position-x:100%}
+.srce svg{transition:transform .2s}.srce:hover svg{transform:scale(1.14)}.srce[aria-pressed=true] svg{animation:kuca .45s}
+@keyframes kuca{0%{transform:scale(.6)}45%{transform:scale(1.35)}}

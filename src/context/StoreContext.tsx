@@ -1,290 +1,225 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import {
-  isBottleAvailable,
-} from '../types/perfume';
-import type { CartItem, Product, ProductVariant, UserProfile } from '../types/perfume';
-import {
-  authApi,
-  getAccessToken,
-  orderApi,
-  productApi,
-  wishlistApi,
-} from '../services/api';
-import { demoProducts } from '../data/products';
+import type { Order, Product, ProductVariant, SetDiscount, UserProfile } from '../types/perfume';
+import { authApi, getAccessToken, orderApi, productApi, setDiscountApi, wishlistApi } from '../services/api';
+import { cijenaUSetu, popustZa } from '../lib/set';
+import { greska } from '../lib/format';
 
-interface StoreContextType {
-  user: UserProfile | null;
-  authLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (payload: {
-    name: string;
-    email: string;
-    password: string;
-    phone?: string;
-    address?: { street?: string; city?: string; postalCode?: string; country?: string };
-  }) => Promise<void>;
-  logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
+type RegisterData = Parameters<typeof authApi.register>[0];
+type OrderData = Omit<Parameters<typeof orderApi.create>[0], 'items' | 'sets'>;
 
-  products: Product[];
-  loadingProducts: boolean;
-  refreshProducts: () => Promise<void>;
+/** U pregledaču se čuvaju samo ID-evi. Naziv, cijena i zaliha se uvijek uzimaju iz svježe liste parfema. */
+interface Part { productId: string; variantId: string }
+type StoredLine = (Part & { id: string; qty: number }) | { id: string; parts: Part[] };
 
-  cart: CartItem[];
-  addToCart: (product: Product, variant: ProductVariant) => void;
-  removeFromCart: (variantId: string) => void;
-  updateCartQty: (variantId: string, qty: number) => void;
-  clearCart: () => void;
+export interface Dekant { product: Product; variant: ProductVariant }
+export type CartLine =
+  | (Dekant & { kind: 'item'; id: string; qty: number; total: number })
+  | { kind: 'set'; id: string; parts: Dekant[]; full: number; total: number };
 
-  wishlistIds: string[];
-  toggleWishlist: (productId: string) => Promise<void>;
+const CART_KEY = 'dekantce_korpa';
+const WISHLIST_KEY = 'dekantce_wishlist';
+const MAX_QTY = 10;
+const MAX_ITEMS = 20;
+const MAX_SETS = 5;
 
-  isCartOpen: boolean;
-  setIsCartOpen: (open: boolean) => void;
-  isSearchOpen: boolean;
-  setIsSearchOpen: (open: boolean) => void;
-  isAuthModalOpen: boolean;
-  setIsAuthModalOpen: (open: boolean) => void;
-  selectedProduct: Product | null;
-  setSelectedProduct: (p: Product | null) => void;
-
-  submitOrder: (payload: {
-    shippingAddress: {
-      fullName: string;
-      phone: string;
-      street: string;
-      city: string;
-      postalCode: string;
-      country: string;
-    };
-    paymentMethod: 'pouzecem' | 'kartica';
-    note?: string;
-  }) => Promise<void>;
+function read<T>(key: string, empty: T): T {
+  try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return empty; }
+}
+function write(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* pregledač ne dozvoljava čuvanje */ }
 }
 
-const StoreContext = createContext<StoreContextType | undefined>(undefined);
-
-export const StoreProvider = ({ children }: { children: ReactNode }) => {
+function useStoreValue() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
-
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    const saved = localStorage.getItem('dekantce_cart');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
-    const saved = localStorage.getItem('dekantce_wishlist');
-    return saved ? JSON.parse(saved) : [];
-  });
-
+  const [productsError, setProductsError] = useState('');
+  const [setDiscounts, setSetDiscounts] = useState<SetDiscount[]>([]);
+  const [stored, setStored] = useState<StoredLine[]>(() => read(CART_KEY, []));
+  const [wishlistIds, setWishlistIds] = useState<string[]>(() => read(WISHLIST_KEY, []));
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [message, setMessage] = useState({ text: '', visible: false });
+  const [lastOrderId, setLastOrderId] = useState('');
+  const timer = useRef(0);
 
-  const refreshProducts = async () => {
+  const notify = useCallback((text: string) => {
+    setMessage({ text, visible: true });
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setMessage((m) => ({ ...m, visible: false })), 3200);
+  }, []);
+
+  const refreshProducts = useCallback(async () => {
     try {
-      setLoadingProducts(true);
-      const res = await productApi.list({ limit: 50 });
-      setProducts(res.items);
+      setProducts(await productApi.listAll());
+      setProductsError('');
     } catch (err) {
-      console.error('Greška pri učitavanju parfema:', err);
-      setProducts(demoProducts);
+      setProductsError(greska(err));
     } finally {
       setLoadingProducts(false);
     }
-  };
+  }, []);
 
-  const refreshUser = async () => {
+  const refreshSetDiscounts = useCallback(async () => {
+    try { setSetDiscounts(await setDiscountApi.list()); } catch { /* bez popusta se slagač seta ne prikazuje */ }
+  }, []);
+
+  const refreshUser = useCallback(async () => {
     try {
-      if (!getAccessToken()) {
-        setAuthLoading(false);
-        return;
-      }
-      const me = await authApi.getMe();
-      setUser(me);
-      const wl = await wishlistApi.get();
-      setWishlistIds(wl.map((p) => p._id));
+      if (!getAccessToken()) return;
+      setUser(await authApi.getMe());
+      setWishlistIds((await wishlistApi.get()).map((p) => p._id));
     } catch {
-      setUser(null);
+      if (!getAccessToken()) setUser(null);
     } finally {
       setAuthLoading(false);
     }
-  };
-
-  useEffect(() => {
-    refreshProducts();
-    refreshUser();
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('dekantce_cart', JSON.stringify(cart));
-  }, [cart]);
+    void refreshProducts();
+    void refreshSetDiscounts();
+    void refreshUser();
+  }, [refreshProducts, refreshSetDiscounts, refreshUser]);
 
-  useEffect(() => {
-    localStorage.setItem('dekantce_wishlist', JSON.stringify(wishlistIds));
-  }, [wishlistIds]);
+  useEffect(() => write(CART_KEY, stored), [stored]);
+  useEffect(() => write(WISHLIST_KEY, wishlistIds), [wishlistIds]);
 
-  // Globalni shortcut ⌘K / Ctrl+K
+  // Ctrl+K otvara pretragu
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setIsSearchOpen((prev) => !prev);
-      }
-      if (e.key === 'Escape') {
-        setIsSearchOpen(false);
-        setIsCartOpen(false);
-        setSelectedProduct(null);
-        setIsAuthModalOpen(false);
+        setIsSearchOpen((open) => !open);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const login = async (email: string, password: string) => {
-    await authApi.login(email, password);
-    await refreshUser();
+  // Stavka čiji je parfem ili veličina uklonjena iz ponude ispada iz korpe.
+  const cart = useMemo<CartLine[]>(() => {
+    const find = ({ productId, variantId }: Part): Dekant | null => {
+      const product = products.find((p) => p._id === productId);
+      const variant = product?.variants.find((v) => v._id === variantId && v.isActive);
+      return product && variant ? { product, variant } : null;
+    };
+    return stored.flatMap((line): CartLine[] => {
+      if ('parts' in line) {
+        const parts = line.parts.map(find).filter((d) => d !== null);
+        if (parts.length !== line.parts.length) return [];
+        const percent = popustZa(setDiscounts, parts.length);
+        return [{
+          kind: 'set', id: line.id, parts,
+          full: parts.reduce((a, d) => a + d.variant.price, 0),
+          total: parts.reduce((a, d) => a + cijenaUSetu(d.variant.price, percent), 0),
+        }];
+      }
+      const found = find(line);
+      return found ? [{ kind: 'item', id: line.id, ...found, qty: line.qty, total: found.variant.price * line.qty }] : [];
+    });
+  }, [stored, products, setDiscounts]);
+
+  const cartTotal = cart.reduce((a, l) => a + l.total, 0);
+  const cartCount = cart.reduce((a, l) => a + (l.kind === 'set' ? l.parts.length : l.qty), 0);
+
+  /** Koliko se još komada može dodati, kad se odbije ono što je već u korpi */
+  const available = (variant: ProductVariant) =>
+    variant.stock - cart.reduce((a, l) => a + (l.kind === 'set'
+      ? l.parts.filter((d) => d.variant._id === variant._id).length
+      : l.variant._id === variant._id ? l.qty : 0), 0);
+
+  const addToCart = (product: Product, variant: ProductVariant): boolean => {
+    const line = cart.find((l) => l.kind === 'item' && l.variant._id === variant._id);
+    if (available(variant) < 1) {
+      notify(variant.stock ? `Na stanju je još ${variant.stock} kom.` : 'Ova veličina nije na stanju.');
+      return false;
+    }
+    if (line?.kind === 'item') {
+      if (line.qty >= MAX_QTY) { notify(`Najviše ${MAX_QTY} komada iste veličine po narudžbi.`); return false; }
+      setStored((prev) => prev.map((l) => (l.id === line.id && 'qty' in l ? { ...l, qty: l.qty + 1 } : l)));
+    } else {
+      if (cart.filter((l) => l.kind === 'item').length >= MAX_ITEMS) { notify(`U jednu narudžbu staje najviše ${MAX_ITEMS} različitih stavki.`); return false; }
+      setStored((prev) => [...prev, { id: variant._id!, productId: product._id, variantId: variant._id!, qty: 1 }]);
+    }
+    return true;
   };
 
-  const register = async (payload: {
-    name: string;
-    email: string;
-    password: string;
-    phone?: string;
-    address?: { street?: string; city?: string; postalCode?: string; country?: string };
-  }) => {
+  const addSet = (parts: Dekant[]): boolean => {
+    if (cart.filter((l) => l.kind === 'set').length >= MAX_SETS) { notify(`U jednu narudžbu staje najviše ${MAX_SETS} setova.`); return false; }
+    setStored((prev) => [...prev, {
+      id: `set-${Date.now().toString(36)}`,
+      parts: parts.map((d) => ({ productId: d.product._id, variantId: d.variant._id! })),
+    }]);
+    return true;
+  };
+
+  const removeLine = (id: string) => setStored((prev) => prev.filter((l) => l.id !== id));
+  const setQty = (id: string, qty: number) =>
+    qty < 1 ? removeLine(id) : setStored((prev) => prev.map((l) => (l.id === id && 'qty' in l ? { ...l, qty: Math.min(MAX_QTY, qty) } : l)));
+
+  const login = async (email: string, password: string) => {
+    await authApi.login(email, password);
+    // ono što je gost označio prije prijave prelazi na nalog
+    await Promise.allSettled(wishlistIds.map((id) => wishlistApi.add(id)));
+    await refreshUser();
+  };
+  const register = async (payload: RegisterData) => {
     await authApi.register(payload);
     await login(payload.email, payload.password);
   };
-
   const logout = async () => {
-    await authApi.logout();
+    try { await authApi.logout(); } catch { /* token je svakako obrisan iz pregledača */ }
     setUser(null);
     setWishlistIds([]);
   };
 
-  const addToCart = (product: Product, variant: ProductVariant) => {
-    if (!isBottleAvailable(product)) return;
-    if (!variant._id) return;
-
-    setCart((prev) => {
-      const idx = prev.findIndex((item) => item.variant._id === variant._id);
-      if (idx > -1) {
-        const updated = [...prev];
-        const maxQty = variant.type === 'original' ? Math.min(10, variant.stock) : 10;
-        updated[idx].quantity = Math.min(updated[idx].quantity + 1, maxQty);
-        return updated;
-      }
-      return [...prev, { product, variant, quantity: 1 }];
-    });
-    setIsCartOpen(true);
-  };
-
-  const removeFromCart = (variantId: string) => {
-    setCart((prev) => prev.filter((item) => item.variant._id !== variantId));
-  };
-
-  const updateCartQty = (variantId: string, qty: number) => {
-    if (qty <= 0) {
-      removeFromCart(variantId);
-      return;
-    }
-    setCart((prev) =>
-      prev.map((item) =>
-        item.variant._id === variantId ? { ...item, quantity: Math.min(10, qty) } : item
-      )
-    );
-  };
-
-  const clearCart = () => setCart([]);
-
   const toggleWishlist = async (productId: string) => {
-    const exists = wishlistIds.includes(productId);
-    if (user) {
-      const updatedList = exists
-        ? await wishlistApi.remove(productId)
-        : await wishlistApi.add(productId);
-      setWishlistIds(updatedList.map((p) => p._id));
-    } else {
-      setWishlistIds((prev) =>
-        exists ? prev.filter((id) => id !== productId) : [...prev, productId]
-      );
+    const had = wishlistIds.includes(productId);
+    const change = (add: boolean) => setWishlistIds((prev) => (add ? [...new Set([...prev, productId])] : prev.filter((id) => id !== productId)));
+    change(!had);
+    if (!user) return;
+    try {
+      await (had ? wishlistApi.remove(productId) : wishlistApi.add(productId));
+    } catch (err) {
+      change(had);
+      notify(greska(err));
     }
   };
 
-  const submitOrder = async (payload: {
-    shippingAddress: {
-      fullName: string;
-      phone: string;
-      street: string;
-      city: string;
-      postalCode: string;
-      country: string;
-    };
-    paymentMethod: 'pouzecem' | 'kartica';
-    note?: string;
-  }) => {
-    if (!user) {
-      setIsAuthModalOpen(true);
-      throw new Error('Potrebna je prijava za završetak narudžbe.');
-    }
-
-    await orderApi.create({
-      items: cart.map((c) => ({
-        product: c.product._id,
-        variantId: c.variant._id!,
-        quantity: c.quantity,
-      })),
-      shippingAddress: payload.shippingAddress,
-      paymentMethod: payload.paymentMethod,
-      note: payload.note,
+  const submitOrder = async (payload: OrderData): Promise<Order> => {
+    const order = await orderApi.create({
+      ...payload,
+      items: cart.flatMap((l) => (l.kind === 'item' ? [{ product: l.product._id, variantId: l.variant._id!, quantity: l.qty }] : [])),
+      sets: cart.flatMap((l) => (l.kind === 'set' ? [l.parts.map((d) => ({ product: d.product._id, variantId: d.variant._id! }))] : [])),
     });
-
-    clearCart();
-    await refreshProducts();
+    setStored([]);
+    setLastOrderId(order._id);
+    void refreshProducts();
+    return order;
   };
 
-  return (
-    <StoreContext.Provider
-      value={{
-        user,
-        authLoading,
-        login,
-        register,
-        logout,
-        refreshUser,
-        products,
-        loadingProducts,
-        refreshProducts,
-        cart,
-        addToCart,
-        removeFromCart,
-        updateCartQty,
-        clearCart,
-        wishlistIds,
-        toggleWishlist,
-        isCartOpen,
-        setIsCartOpen,
-        isSearchOpen,
-        setIsSearchOpen,
-        isAuthModalOpen,
-        setIsAuthModalOpen,
-        selectedProduct,
-        setSelectedProduct,
-        submitOrder,
-      }}
-    >
-      {children}
-    </StoreContext.Provider>
-  );
-};
+  return {
+    user, authLoading, login, register, logout, refreshUser,
+    products, loadingProducts, productsError, refreshProducts,
+    setDiscounts, refreshSetDiscounts,
+    cart, cartTotal, cartCount, available, addToCart, addSet, removeLine, setQty, submitOrder, lastOrderId,
+    wishlistIds, toggleWishlist,
+    isCartOpen, setIsCartOpen, isSearchOpen, setIsSearchOpen,
+    selectedProduct: products.find((p) => p._id === selectedId) ?? null,
+    setSelectedProduct: (p: Product | null) => setSelectedId(p?._id ?? null),
+    message, notify,
+  };
+}
+
+const StoreContext = createContext<ReturnType<typeof useStoreValue> | undefined>(undefined);
+
+export const StoreProvider = ({ children }: { children: ReactNode }) => (
+  <StoreContext.Provider value={useStoreValue()}>{children}</StoreContext.Provider>
+);
 
 export const useStore = () => {
   const ctx = useContext(StoreContext);

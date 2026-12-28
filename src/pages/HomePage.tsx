@@ -1,292 +1,171 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import type { Gender, HouseType, Product } from '../types/perfume';
+import type { Scena } from '../scena/scena';
+import { napraviVoznju } from '../scena/voznja';
+import type { Voznja } from '../scena/voznja';
+import { pokreniUvod, uvod } from '../scena/uvod';
+import type { Uvod } from '../scena/uvod';
 import { useStore } from '../context/StoreContext';
+import { KUCA, parfema, velicine } from '../lib/format';
+import { foto, izrez, zaScenu } from '../lib/modeli';
+import { miran } from '../lib/pokret';
+import { Foto } from '../components/Foto';
 import { ProductCard } from '../components/ProductCard';
-import { Vessel } from '../components/Vessel';
-import type { Product, ProductVariant } from '../types/perfume';
-import { getDecantVariants, getOriginalVariant, isBottleAvailable } from '../types/perfume';
-import { FREE_SHIPPING_FROM, SHIPPING_PRICE, formatPrice, noteLabel, pricePerMl } from '../lib/format';
+import { Scena3D } from '../components/Scena3D';
+import { Izbor, Stanice } from '../components/pocetna/Katalog3D';
+import { SlagacSeta } from '../components/pocetna/SlagacSeta';
+import { Studio } from '../components/pocetna/Studio';
 
-const SIZE_USE: Record<number, string> = {
-  2: 'Prvi susret. Dovoljno za nekoliko nanošenja i jedan pošten dan na koži.',
-  5: 'Probni period. Nosite ga nekoliko dana, u različitim prilikama.',
-  10: 'Za torbu i put. Kad ste sigurni, a puna bočica još čeka.',
-};
+const PITANJA = [
+  ['Šta je dekant?', 'Originalni parfem pretočen iz velike bočice u manju. Isti miris, manja količina i manja cijena.'],
+  ['Da uzmem 5 ili 10 ml?', 'Jedno prskanje je oko 0,1 ml. Sa četiri prskanja dnevno, 5 ml traje oko 12 dana, a 10 ml oko 25 dana.'],
+  ['Mogu li kupiti cijelu bocu?', 'Da. Kod svakog parfema koji je imamo stoji i cijela boca, pored dekanata od 5 i 10 ml. Set sa popustom se slaže samo od dekanata.'],
+  ['Kako da ga čuvam?', 'Zatvorenog, uspravno, dalje od sunca i topline. Kupatilo je loše mjesto zbog vlage i promjena temperature.'],
+  ['Da li je DEKANTCE povezan sa kućama parfema?', 'Nije. Nazivi i žigovi pripadaju svojim vlasnicima i ovdje samo označavaju koji je parfem u bočici.'],
+];
+
+function Polica({ lista }: { lista: Product[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const pomjeri = (smjer: number) => ref.current?.scrollBy({ left: smjer * ref.current.clientWidth * .8, behavior: miran ? 'auto' : 'smooth' });
+  return (
+    <section id="polica">
+      <div className="glava">
+        <h2>Parfemi</h2>
+        <div className="strelice">
+          <button type="button" className="obrub" aria-label="Prethodni parfemi" onClick={() => pomjeri(-1)}>‹</button>
+          <button type="button" className="obrub" aria-label="Sljedeći parfemi" onClick={() => pomjeri(1)}>›</button>
+          <Link className="dugme" to="/katalog">Svi parfemi</Link>
+        </div>
+      </div>
+      <div id="policaL" ref={ref} tabIndex={0} role="region" aria-label="Parfemi, polica">
+        {lista.slice(0, 10).map((p) => <ProductCard key={p._id} product={p} variant={velicine(p)[0]} />)}
+      </div>
+    </section>
+  );
+}
+
+function Tipovi({ svi }: { svi: Product[] }) {
+  // na slici je prvi izdvojeni parfem te vrste, a ako ga nema onda najstariji
+  const kartice = (Object.keys(KUCA) as HouseType[]).flatMap((tip) => {
+    const l = svi.filter((p) => p.houseType === tip);
+    const p = l.find((x) => x.isFeatured) ?? l.at(tip === 'niche' ? 0 : -1);
+    return p ? [{ tip, p, n: l.length }] : [];
+  });
+  return (
+    <section id="ponuda">
+      <div className="glava"><h2>Cijela ponuda</h2><Link className="dugme" to="/katalog">Svi parfemi</Link></div>
+      <div id="tipovi">
+        {kartice.map(({ tip, p, n }) => <Link key={tip} to={`/katalog?tip=${tip}`}><Foto product={p} /><span><b>{KUCA[tip]}</b>{parfema(n)}</span></Link>)}
+      </div>
+    </section>
+  );
+}
 
 export function HomePage() {
-  const { products, loadingProducts, addToCart, setSelectedProduct } = useStore();
-  const featured = useMemo(() => {
-    const f = products.filter((p) => p.isFeatured);
-    return (f.length ? f : products).slice(0, 4);
-  }, [products]);
-  const lead = featured[0];
-  const outOfStock = products.find((p) => !isBottleAvailable(p));
-  const newest = useMemo(
-    () => [...products].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, 4),
-    [products],
-  );
+  const { products, loadingProducts, productsError, refreshProducts } = useStore();
+  const { hash, key } = useLocation();
+  const navigate = useNavigate();
+  const [pol, setPol] = useState<Gender | ''>('');
+  const [tip, setTip] = useState<HouseType | ''>('');
+  const [scena, setScena] = useState<Scena | null>(null);
+  const [bez3d, setBez3d] = useState(false);
+  const [saUvodom, setSaUvodom] = useState(!uvod.gotov);
+  const strana = useRef<HTMLElement>(null), platnoUvoda = useRef<HTMLCanvasElement>(null);
+  const voznja = useRef<Voznja | null>(null), uvodna = useRef<Uvod | null>(null), ceka3D = useRef(false);
+
+  // 3D katalog ide po vrsti kuće: niche, dizajnerski, arapski. Unutar vrste ostaje redoslijed iz ponude.
+  const lista = useMemo(() => {
+    const red = Object.keys(KUCA);
+    return products.filter((p) => (!pol || p.gender === pol) && (!tip || p.houseType === tip)).sort((a, b) => red.indexOf(a.houseType) - red.indexOf(b.houseType));
+  }, [products, pol, tip]);
+  const svi3d = useMemo(() => products.map(zaScenu), [products]);
+  const lista3d = useMemo(() => lista.map(zaScenu), [lista]);
+  const kadar = useCallback(() => voznja.current?.kadar() ?? null, []);
+
+  useEffect(() => {
+    const v = napraviVoznju(strana.current!, miran);
+    voznja.current = v;
+    return () => { v.ugasi(); voznja.current = null; };
+  }, []);
+  useEffect(() => { voznja.current?.osvjezi(); }, [lista]);
+
+  useEffect(() => {
+    if (!saUvodom) return;
+    const u = pokreniUvod(platnoUvoda.current!, miran, () => setSaUvodom(false));
+    uvodna.current = u;
+    return () => { u.ugasi(); uvodna.current = null; };
+  }, [saUvodom]);
+
+  // bez parfema ili bez 3D-a nema šta da se čeka
+  const nema3D = bez3d || (!loadingProducts && products.length === 0);
+  useEffect(() => { if (scena || nema3D) uvodna.current?.otvori(); }, [scena, nema3D, saUvodom]);
+  useEffect(() => {
+    document.body.classList.toggle('bez3d', nema3D);
+    return () => document.body.classList.remove('bez3d');
+  }, [nema3D]);
+
+  const udji = useCallback(() => {
+    if (nema3D) void navigate('/katalog');
+    else if (scena) voznja.current?.udji();
+    else ceka3D.current = true;
+  }, [nema3D, scena, navigate]);
+  useEffect(() => {
+    if (!ceka3D.current || (!scena && !nema3D)) return;
+    ceka3D.current = false;
+    udji();
+  }, [scena, nema3D, udji]);
+
+  // veze iz zaglavlja: /#set, /#pitanja, /#izbor, /#hero
+  const udjiRef = useRef(udji);
+  useEffect(() => { udjiRef.current = udji; });
+  useEffect(() => {
+    if (!hash) return;
+    if (hash === '#izbor') udjiRef.current();
+    else voznja.current?.idiNa(hash.slice(1));
+  }, [hash, key]);
+
+  const prvi = products[0];
+  const heroFoto = prvi && (foto(prvi) ?? izrez(prvi));
 
   return (
-    <main id="main">
-      {/* 1. Otvaranje: dekant uz punu bočicu, na istom podu */}
-      <section className="opening" aria-labelledby="opening-title">
-        <h1 id="opening-title" className="opening-title ts-title">
-          <span>Probaj 5 ml</span> <span>prije nego</span> <span>kupiš 100.</span>
-        </h1>
-        <p className="opening-context">
-          Dekanti dizajnerskih, niche i arapskih parfema od 2, 5 i 10 ml, pretočeni iz originalnih bočica. Kad se odlučiš, cijela bočica je ovdje.
-        </p>
-        <figure className="opening-pair" aria-label="Dekant od 5 ml pored bočice od 100 ml, u stvarnoj veličini jedno prema drugom">
-          <div className="pair-item">
-            <Vessel ml={5} type="dekant" />
-            <figcaption>Dekant 5 ml</figcaption>
-          </div>
-          <div className="pair-item">
-            <Vessel ml={100} type="original" />
-            <figcaption>Bočica 100 ml</figcaption>
-          </div>
-          <span className="pair-floor" aria-hidden="true" />
-        </figure>
-        <div className="opening-action">
-          <Link to="/katalog" className="ts-button"><span>Pogledaj katalog</span></Link>
-          <Link to="/savjetnik" className="text-link">Ne znam šta tražim</Link>
-        </div>
-      </section>
-
-      {/* 2. Izbor veličine: ista skala, mijenja se samo dekant */}
-      {lead && <SizeSection products={featured} addToCart={addToCart} />}
-
-      {/* 3. Ponuda: jedan cijeli parfem, pa ostatak */}
-      <section className="section range" aria-labelledby="range-title">
-        <div className="section-head">
-          <h2 id="range-title" className="ts-title">Izdvojeni parfemi</h2>
-          <Link to="/katalog" className="text-link">Cijeli katalog</Link>
-        </div>
-        {loadingProducts && !products.length ? (
-          <div className="grid-products" aria-busy="true">
-            {Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton-card" />)}
-          </div>
-        ) : (
-          <div className="grid-products">
-            {featured.map((p, i) => <ProductCard key={p._id} product={p} priority={i < 2} />)}
-          </div>
-        )}
-      </section>
-
-      {/* 4. Materijal: note izbliza */}
-      {lead && (
-        <section className="section notes-section" aria-labelledby="notes-title">
-          <div className="notes-media">
-            {lead.images?.[0] && <img src={lead.images[0]} alt={`${lead.brand} ${lead.name}`} width={900} height={1125} loading="lazy" />}
-          </div>
-          <div className="notes-copy">
-            <h2 id="notes-title" className="ts-title">Kako se {lead.name} mijenja na koži</h2>
-            <p className="lede">{lead.description}</p>
-            <ol className="note-timeline">
-              {(['top', 'heart', 'base'] as const).map((key, i) => (
-                <li key={key}>
-                  <span className="note-when">{['Prvih 15 minuta', 'Narednih par sati', 'Ostatak dana'][i]}</span>
-                  <span className="note-what">{lead.notes[key].join(', ')}</span>
-                  <span className="note-kind">{noteLabel[key]}</span>
-                </li>
-              ))}
-            </ol>
-            <button type="button" className="btn btn-line" onClick={() => setSelectedProduct(lead)}>Detalji i recenzije</button>
-          </div>
-        </section>
+    <>
+      {saUvodom && <canvas id="ulaz" ref={platnoUvoda} role="img" aria-label="DEKANTCE, učitavanje" />}
+      {products.length > 0 && !bez3d && (
+        <Scena3D
+          svi={svi3d} lista={lista3d} kadar={kadar} naSpremnu={setScena}
+          napredak={(v) => uvodna.current?.napredak(v)} naGresku={() => setBez3d(true)}
+        />
       )}
-
-      {/* 5. Poređenje: cijena po ml */}
-      {featured.length > 0 && <CompareSection products={featured} />}
-
-      {/* 6. Kako narudžba ide */}
-      <section className="section steps-section" aria-labelledby="steps-title">
-        <h2 id="steps-title" className="ts-title">Od korpe do vrata</h2>
-        <ol className="steps">
-          <li>
-            <h3>Birate veličinu</h3>
-            <p>Dekant od 2, 5 ili 10 ml, ili originalna bočica kad je imamo na lageru.</p>
-          </li>
-          <li>
-            <h3>Plaćate kako vam odgovara</h3>
-            <p>Pouzećem pri preuzimanju ili karticom. Status narudžbe vidite na profilu.</p>
-          </li>
-          <li>
-            <h3>Paket stiže za 2 do 4 radna dana</h3>
-            <p>Dostava je {formatPrice(SHIPPING_PRICE)}, a besplatna za narudžbe od {formatPrice(FREE_SHIPPING_FROM)}.</p>
-          </li>
-        </ol>
-      </section>
-
-      {/* 7. Ograničenje: rasprodata bočica */}
-      <section className="section limits" aria-labelledby="limits-title">
-        <div className="limits-copy">
-          <h2 id="limits-title" className="ts-title">Kad bočice nema, nema ni dekanta</h2>
-          <p>
-            Svaki dekant punimo iz originalne bočice koju imamo na lageru. Kad se ona rasproda, parfem ostaje u katalogu, ali ga privremeno ne možete naručiti ni u jednoj veličini.
-          </p>
-          <p className="muted">Sačuvajte ga na listu želja da ga brzo nađete kad stigne nova bočica.</p>
-        </div>
-        {outOfStock && (
-          <button type="button" className="limits-example" onClick={() => setSelectedProduct(outOfStock)}>
-            {outOfStock.images?.[0] && <img src={outOfStock.images[0]} alt="" width={240} height={300} loading="lazy" />}
-            <span>
-              <span className="card-brand">{outOfStock.brand}</span>
-              <strong>{outOfStock.name}</strong>
-              <span className="tag tag-out inline">Trenutno nema na stanju</span>
-            </span>
-          </button>
-        )}
-      </section>
-
-      {/* 8. Savjetnik */}
-      <section className="section advisor-teaser" aria-labelledby="advisor-title">
-        <h2 id="advisor-title" className="ts-title">Ne znate odakle početi?</h2>
-        <p>Tri kratka pitanja: za koga je miris, koje note volite i koliko želite potrošiti po dekantu. Dobijete parfeme iz kataloga koji se poklapaju.</p>
-        <div className="teaser-choices" aria-label="Prvo pitanje: koje note vas privlače">
-          {['Svježe i citrusne', 'Slatke i vanilija', 'Drvenaste i oud', 'Cvjetne i začinske'].map((n) => (
-            <Link key={n} to="/savjetnik" className="chip-link">{n}</Link>
-          ))}
-        </div>
-      </section>
-
-      {/* 9. Najnovije */}
-      {newest.length > 0 && (
-        <section className="section" aria-labelledby="new-title">
-          <div className="section-head">
-            <h2 id="new-title" className="ts-title">Novo u katalogu</h2>
-            <Link to="/katalog" className="text-link">Sve novo</Link>
+      <main id="main" ref={strana} style={{ '--hero-foto': heroFoto ? `url("${heroFoto}")` : 'none' } as CSSProperties}>
+        <section id="hero"><div>
+          <h1>Veliki parfemi u maloj bočici</h1>
+          <p>Dekanti od 5 i 10 ml i cijele boce originalnih parfema.</p>
+          <div className="heroAkcije">
+            <button className="dugme" type="button" onClick={udji}>Uđi u 3D katalog</button>
+            <Link className="tiho" to="/katalog">Svi parfemi</Link>
           </div>
-          <div className="grid-products">
-            {newest.map((p) => <ProductCard key={p._id} product={p} />)}
-          </div>
-        </section>
-      )}
-    </main>
-  );
-}
-
-/* ---------- Sekcija: izbor veličine ---------- */
-
-function SizeSection({ products, addToCart }: { products: Product[]; addToCart: (p: Product, v: ProductVariant) => void }) {
-  const [productId, setProductId] = useState(products[0]._id);
-  const product = products.find((p) => p._id === productId) ?? products[0];
-  const decants = getDecantVariants(product);
-  const original = getOriginalVariant(product);
-  const [ml, setMl] = useState<number>(5);
-  const variant = decants.find((v) => v.volumeMl === ml) ?? decants[0] ?? original;
-  const available = isBottleAvailable(product);
-
-  return (
-    <section className="section size-section" aria-labelledby="size-title">
-      <div className="section-head">
-        <h2 id="size-title" className="ts-title">Koliko vam treba?</h2>
-        <p className="muted">Ilustracija u stvarnim proporcijama. Bočica od 100 ml stoji kao mjera.</p>
-      </div>
-
-      <div className="product-tabs" role="radiogroup" aria-label="Parfem">
-        {products.map((p) => (
-          <label key={p._id} className={`chip ${p._id === product._id ? 'checked' : ''}`}>
-            <input type="radio" name="size-product" checked={p._id === product._id} onChange={() => setProductId(p._id)} />
-            {p.name}
-          </label>
-        ))}
-      </div>
-
-      <div className="ruler">
-        <div className="ruler-stage" aria-hidden="true">
-          {decants.map((v) => (
-            <div key={v._id} className={`ruler-item ${v.volumeMl === variant?.volumeMl ? 'on' : ''}`}>
-              <Vessel ml={v.volumeMl} type="dekant" />
-            </div>
-          ))}
-          {original && (
-            <div className="ruler-item ruler-ref">
-              <Vessel ml={original.volumeMl} type="original" />
-            </div>
+          {productsError && products.length === 0 && (
+            <p className="pogresno" role="alert">Parfemi se ne učitavaju. {productsError} <button type="button" className="tiho" onClick={() => void refreshProducts()}>Pokušaj ponovo</button></p>
           )}
-          <span className="pair-floor" />
-        </div>
-
-        <fieldset className="ruler-controls" disabled={!available}>
-          <legend className="sr-only">Veličina dekanta</legend>
-          {decants.map((v) => (
-            <label key={v._id} className={`ruler-option ${v.volumeMl === variant?.volumeMl ? 'checked' : ''}`}>
-              <input type="radio" name="size-ml" checked={v.volumeMl === variant?.volumeMl} onChange={() => setMl(v.volumeMl)} />
-              <span className="ro-ml">{v.volumeMl} ml</span>
-              <span className="ro-price">{formatPrice(v.price)}</span>
-              <span className="ro-use">{SIZE_USE[v.volumeMl] ?? 'Dekant iz originalne bočice.'}</span>
-            </label>
-          ))}
-          {original && (
-            <div className="ruler-option ref">
-              <span className="ro-ml">{original.volumeMl} ml</span>
-              <span className="ro-price">{formatPrice(original.price)}</span>
-              <span className="ro-use">Originalna bočica, za mjeru.</span>
-            </div>
-          )}
-        </fieldset>
-      </div>
-
-      {variant && (
-        <div className="ruler-result">
-          <p aria-live="polite">
-            <strong>{product.name}</strong>, dekant {variant.volumeMl} ml · {formatPrice(variant.price)}
-            <span className="muted"> · {formatPrice(pricePerMl(variant))} po ml</span>
-          </p>
-          <button type="button" className="btn btn-dark" disabled={!available} onClick={() => addToCart(product, variant)}>
-            {available ? 'Dodaj u korpu' : 'Nema na stanju'}
-          </button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/* ---------- Sekcija: dekant ili bočica ---------- */
-
-function CompareSection({ products }: { products: Product[] }) {
-  const rows = products
-    .map((p) => {
-      const d5 = getDecantVariants(p).find((v) => v.volumeMl === 5) ?? getDecantVariants(p)[0];
-      const orig = getOriginalVariant(p);
-      return d5 && orig ? { p, d5, orig } : null;
-    })
-    .filter((r): r is { p: Product; d5: ProductVariant; orig: ProductVariant } => r !== null);
-
-  if (!rows.length) return null;
-
-  return (
-    <section className="section compare night" aria-labelledby="compare-title">
-      <div className="compare-copy">
-        <h2 id="compare-title" className="ts-title">Dekant ili cijela bočica?</h2>
-        <p>
-          Po mililitru je bočica uvijek jeftinija. Dekant plaćate da ne kupite 100 ml mirisa koji vam se na koži ne svidi.
-        </p>
-      </div>
-      <div className="table-wrap">
-        <table className="compare-table">
-          <caption className="sr-only">Cijena po mililitru: dekant u odnosu na originalnu bočicu</caption>
-          <thead>
-            <tr>
-              <th scope="col">Parfem</th>
-              <th scope="col">Dekant {rows[0].d5.volumeMl} ml</th>
-              <th scope="col">Bočica</th>
-              <th scope="col">Po ml: dekant / bočica</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ p, d5, orig }) => (
-              <tr key={p._id}>
-                <th scope="row">{p.name}<span>{p.brand}</span></th>
-                <td>{formatPrice(d5.price)}</td>
-                <td>{formatPrice(orig.price)} <span className="muted">/ {orig.volumeMl} ml</span></td>
-                <td>{formatPrice(pricePerMl(d5))} / {formatPrice(pricePerMl(orig))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+        </div></section>
+        <div id="ron" aria-hidden="true" />
+        <Izbor svi={products} pol={pol} tip={tip} setPol={setPol} setTip={setTip} naKreni={() => voznja.current?.doKataloga()} />
+        <Stanice lista={lista} naVelicinu={(i, ml) => scena?.skoci(i, ml)} />
+        <nav id="redni" aria-label="Parfemi u katalogu" style={{ '--n': Math.max(9, lista.length) } as CSSProperties}>
+          {lista.map((p, i) => <button key={p._id} type="button" aria-label={p.name} title={p.name} onClick={() => voznja.current?.doParfema(i)}><i /></button>)}
+        </nav>
+        <button type="button" className="obrub" id="izadji" onClick={() => voznja.current?.izadji()}>Izađi iz 3D kataloga</button>
+        <Polica lista={products} />
+        <SlagacSeta />
+        <Studio scena={scena} svi={products} />
+        <Tipovi svi={products} />
+        <section id="pitanja">
+          <h2>Prije nego naručiš</h2>
+          <div>{PITANJA.map(([p, o], i) => <details key={p} open={i === 0}><summary>{p}</summary><p>{o}</p></details>)}</div>
+        </section>
+      </main>
+    </>
   );
 }

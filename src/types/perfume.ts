@@ -3,10 +3,14 @@ export interface ProductVariant {
   label: string;          // npr. "Dekant 5ml" ili "Original 100ml"
   type: 'dekant' | 'original';
   volumeMl: number;
-  price: number;          // u EUR
+  price: number;          // u RSD
   stock: number;
   isActive: boolean;
 }
+
+export type Gender = 'muski' | 'zenski' | 'unisex';
+export type HouseType = 'niche' | 'dizajnerski' | 'arapski';
+export type ScentFamily = 'Topli' | 'Svježi' | 'Cvjetni' | 'Voćni' | 'Drvenasti';
 
 export interface Product {
   _id: string;
@@ -14,9 +18,15 @@ export interface Product {
   brand: string;
   slug: string;
   description: string;
-  gender: 'muski' | 'zenski' | 'unisex';
+  gender: Gender;
   concentration: 'EDP' | 'EDT' | 'Parfem' | 'EDC' | 'Ostalo';
-  images: string[];
+  houseType: HouseType;
+  scentFamily: ScentFamily;
+  accentColor: string;
+  liquidColor: string;
+  /** Adresa slike: iz baze (/api/images/:id) ili stari URL */
+  imageUrl?: string | null;
+  images?: string[];
   notes: {
     top: string[];
     heart: string[];
@@ -49,12 +59,6 @@ export interface UserProfile {
   createdAt?: string;
 }
 
-export interface CartItem {
-  product: Product;
-  variant: ProductVariant;
-  quantity: number;
-}
-
 export interface OrderItem {
   product: string;
   variantId: string;
@@ -64,6 +68,8 @@ export interface OrderItem {
   volumeMl: number;
   price: number;
   quantity: number;
+  /** Stavke istog seta imaju istu oznaku */
+  setId?: string;
 }
 
 export interface Order {
@@ -83,6 +89,7 @@ export interface Order {
   shippingPrice: number;
   totalPrice: number;
   status: 'na cekanju' | 'potvrdjeno' | 'poslato' | 'isporuceno' | 'otkazano';
+  isPaid?: boolean;
   note?: string;
   createdAt: string;
 }
@@ -106,16 +113,7 @@ export interface Review {
   createdAt: string;
 }
 
-// Helper: provjerava da li ima cijele bočice na stanju
-export const getOriginalVariant = (p: Product): ProductVariant | undefined =>
-  p.variants.find((v) => v.type === 'original' && v.isActive);
-
-export const getDecantVariants = (p: Product): ProductVariant[] =>
-  p.variants
-    .filter((v) => v.type === 'dekant' && v.isActive)
-    .sort((a, b) => a.volumeMl - b.volumeMl);
-
-export const isBottleAvailable = (p: Product): boolean => {
-  const orig = getOriginalVariant(p);
-  return Boolean(orig && orig.stock > 0);
-};
+export interface SetDiscount {
+  minItems: number;
+  percent: number;
+}
