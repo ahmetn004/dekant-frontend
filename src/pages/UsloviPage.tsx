@@ -29,7 +29,7 @@ const DIJELOVI: Dio[] = [
       <>
         <p>Cijene su u dinarima. Na njih se dodaje samo dostava: {rsd(DOSTAVA)}, a besplatna je za narudžbe od {rsd(BESPLATNA_DOSTAVA_OD)}. Ukupan iznos vidiš u korpi prije slanja narudžbe.</p>
         <p>Popust za set zavisi od broja dekanata u setu i obračunava se u korpi. Važi cijena koja je stajala kad je narudžba poslana.</p>
-        <p>Plaćaš pouzećem ili karticom, kako izabereš pri naručivanju. Na sajtu se ništa ne naplaćuje i nigdje se ne traži broj kartice.</p>
+        <p>Plaćaš pouzećem, kad ti roba stigne. Na sajtu se ništa ne naplaćuje i nigdje se ne traži broj kartice.</p>
       </>
     ),
   },

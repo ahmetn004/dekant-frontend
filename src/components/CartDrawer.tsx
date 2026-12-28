@@ -23,7 +23,6 @@ function Korpa({ zatvori }: { zatvori: () => void }) {
   const [salje, setSalje] = useState(false);
   const [pogresno, setPogresno] = useState('');
   const [gotova, setGotova] = useState<Order | null>(null);
-  const [nacin, setNacin] = useState<'pouzecem' | 'kartica'>('pouzecem');
   const [napomena, setNapomena] = useState('');
   const [f, setF] = useState({
     fullName: user?.name ?? '', phone: user?.phone ?? '', street: user?.address?.street ?? '',
@@ -37,7 +36,7 @@ function Korpa({ zatvori }: { zatvori: () => void }) {
     const prazno = POLJA.find((p) => f[p.k].trim().length < p.min);
     if (prazno) { setPogresno(`Provjeri polje „${prazno.naziv}”.`); document.getElementById(`k-${prazno.k}`)?.focus(); return; }
     setSalje(true); setPogresno('');
-    try { setGotova(await submitOrder({ shippingAddress: f, paymentMethod: nacin, note: napomena.trim() })); }
+    try { setGotova(await submitOrder({ shippingAddress: f, paymentMethod: 'pouzecem', note: napomena.trim() })); }
     catch (err) { setPogresno(`Narudžba nije poslana. ${greska(err)}`); }
     finally { setSalje(false); }
   };
@@ -85,9 +84,6 @@ function Korpa({ zatvori }: { zatvori: () => void }) {
                 <input id={`k-${p.k}`} autoFocus={i === 0} autoComplete={p.auto} type={p.k === 'phone' ? 'tel' : 'text'} maxLength={100} value={f[p.k]} onChange={(e) => setF({ ...f, [p.k]: e.target.value })} />
               </label>
             ))}
-            <label className="polje">Plaćanje
-              <select value={nacin} onChange={(e) => setNacin(e.target.value as typeof nacin)}><option value="pouzecem">Pouzećem</option><option value="kartica">Karticom</option></select>
-            </label>
             <label>Napomena, ako je imaš<input maxLength={1000} value={napomena} onChange={(e) => setNapomena(e.target.value)} /></label>
             <button hidden />
           </form>
@@ -96,6 +92,7 @@ function Korpa({ zatvori }: { zatvori: () => void }) {
       </div>
       {cart.length > 0 && (
         <div className="zbir" id="zbir">
+          <div className="malo"><span>Plaćanje</span><span>Pouzećem</span></div>
           <div className="malo"><span>Dostava</span><span>{cijenaDostave ? rsd(cijenaDostave) : 'Besplatna'}</span></div>
           <div><span>Ukupno</span><b>{rsd(cartTotal + cijenaDostave)}</b></div>
           {dostava && <p className="sitno">Slanjem narudžbe obavezuješ se da platiš ukupan iznos i prihvataš <Link to="/uslovi" onClick={zatvori}>Uslove korišćenja</Link>. Od kupovine možeš odustati u roku od 14 dana, uz <Link to="/povrat#odustanak" onClick={zatvori}>izuzetak za otvorenu zapečaćenu robu</Link>. <Link to="/privatnost" onClick={zatvori}>Politika privatnosti</Link></p>}
