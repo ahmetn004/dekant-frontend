@@ -17,6 +17,9 @@ export type CartLine =
   | (Dekant & { kind: 'item'; id: string; qty: number; total: number })
   | { kind: 'set'; id: string; parts: Dekant[]; full: number; total: number };
 
+/** Posljednje dodavanje u korpu, za karticu s potvrdom (components/Dodano) */
+interface Dodato { id: string; put: number; vidi: boolean; mjesto: HTMLElement }
+
 const CART_KEY = 'dekantce_korpa';
 const WISHLIST_KEY = 'dekantce_wishlist';
 const MAX_QTY = 10;
@@ -39,18 +42,33 @@ function useStoreValue() {
   const [setDiscounts, setSetDiscounts] = useState<SetDiscount[]>([]);
   const [stored, setStored] = useState<StoredLine[]>(() => read(CART_KEY, []));
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => read(WISHLIST_KEY, []));
-  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCartOpen, setCartOpen] = useState(false);
+  const [dodato, setDodato] = useState<Dodato | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [message, setMessage] = useState({ text: '', visible: false });
   const [lastOrderId, setLastOrderId] = useState('');
   const timer = useRef(0);
 
+  const zatvoriDodato = useCallback(() => setDodato((d) => d && { ...d, vidi: false }), []);
+  const premjestiDodato = useCallback(() => setDodato((d) => d && { ...d, mjesto: document.body }), []);
+  const potvrdiDodato = (id: string) => {
+    setMessage((m) => ({ ...m, visible: false }));
+    // sve van otvorenog dijaloga je neaktivno, pa kartica mora biti u njemu da bi se dugme moglo kliknuti
+    const mjesto = document.querySelector<HTMLElement>('dialog[open]') ?? document.body;
+    setDodato((d) => ({ id, put: (d?.put ?? 0) + 1, vidi: true, mjesto }));
+  };
+  const setIsCartOpen = (open: boolean) => {
+    if (open) zatvoriDodato();
+    setCartOpen(open);
+  };
+
   const notify = useCallback((text: string) => {
+    zatvoriDodato();
     setMessage({ text, visible: true });
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setMessage((m) => ({ ...m, visible: false })), 3200);
-  }, []);
+  }, [zatvoriDodato]);
 
   const refreshProducts = useCallback(async () => {
     try {
@@ -146,15 +164,18 @@ function useStoreValue() {
       if (cart.filter((l) => l.kind === 'item').length >= MAX_ITEMS) { notify(`U jednu narudžbu staje najviše ${MAX_ITEMS} različitih stavki.`); return false; }
       setStored((prev) => [...prev, { id: variant._id!, productId: product._id, variantId: variant._id!, qty: 1 }]);
     }
+    potvrdiDodato(variant._id!);
     return true;
   };
 
   const addSet = (parts: Dekant[]): boolean => {
     if (cart.filter((l) => l.kind === 'set').length >= MAX_SETS) { notify(`U jednu narudžbu staje najviše ${MAX_SETS} setova.`); return false; }
+    const id = `set-${Date.now().toString(36)}`;
     setStored((prev) => [...prev, {
-      id: `set-${Date.now().toString(36)}`,
+      id,
       parts: parts.map((d) => ({ productId: d.product._id, variantId: d.variant._id! })),
     }]);
+    potvrdiDodato(id);
     return true;
   };
 
@@ -218,7 +239,7 @@ function useStoreValue() {
     isCartOpen, setIsCartOpen, isSearchOpen, setIsSearchOpen,
     selectedProduct: products.find((p) => p._id === selectedId) ?? null,
     setSelectedProduct: (p: Product | null) => setSelectedId(p?._id ?? null),
-    message, notify,
+    message, notify, dodato, zatvoriDodato, premjestiDodato,
   };
 }
 

@@ -6,6 +6,7 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { SearchModal } from './components/SearchModal';
 import { CartDrawer } from './components/CartDrawer';
+import { Dodano } from './components/Dodano';
 import { PerfumeDetailModal } from './components/PerfumeDetailModal';
 import { HomePage } from './pages/HomePage';
 import { ShopPage } from './pages/ShopPage';
@@ -66,6 +67,7 @@ function AppShell() {
       <SearchModal />
       <PerfumeDetailModal />
       <CartDrawer />
+      <Dodano />
       <Obavijest />
     </>
   );

@@ -108,7 +108,7 @@ export function SlagacSeta() {
             </p>
             <button
               type="button" className="dugme" id="setDodaj" disabled={n < najmanje}
-              onClick={(e) => { if (!addSet(stavke)) return; leti(e.currentTarget); setIzbor([]); notify('Set je u korpi.'); }}
+              onClick={(e) => { if (!addSet(stavke)) return; leti(e.currentTarget); setIzbor([]); }}
             >
               Dodaj set u korpu
             </button>

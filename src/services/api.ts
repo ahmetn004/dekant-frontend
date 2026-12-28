@@ -233,7 +233,7 @@ export const orderApi = {
       postalCode: string;
       country: string;
     };
-    paymentMethod: 'pouzecem' | 'kartica';
+    paymentMethod: 'pouzecem';
     note?: string;
   }) {
     const { data } = await api.post('/orders', payload);
