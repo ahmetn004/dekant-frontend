@@ -122,8 +122,7 @@ export function ProfilePage() {
       <div className="vrhListe">
         <div><h1>{user.name}</h1><p>{user.email}</p></div>
         <div className="alatke">
-          {user.role === 'admin' && <Link className="dugme" to="/admin">Admin panel</Link>}
-          <Link className="obrub" to="/lista-zelja">Omiljeni</Link>
+          {user.role === 'admin' ? <Link className="dugme" to="/admin">Admin panel</Link> : <Link className="obrub" to="/lista-zelja">Omiljeni</Link>}
           <button type="button" className="obrub" onClick={() => void logout().then(() => notify('Odjavljen si.'))}>Odjavi se</button>
         </div>
       </div>

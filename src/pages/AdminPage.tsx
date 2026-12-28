@@ -12,7 +12,7 @@ import { Porudzbine } from '../components/admin/Porudzbine';
 const JEZICCI = { porudzbine: 'Porudžbine', parfemi: 'Parfemi', akcija: 'Akcija za set', korisnici: 'Korisnici' };
 
 function Panel() {
-  const { refreshProducts, notify } = useStore();
+  const { refreshProducts, logout, notify } = useStore();
   const [jezicak, setJezicak] = useState<keyof typeof JEZICCI>('porudzbine');
   const [narudzbe, setNarudzbe] = useState<Order[]>([]);
   const [parfemi, setParfemi] = useState<Product[]>([]);
@@ -36,7 +36,13 @@ function Panel() {
 
   return (
     <>
-      <div className="vrhListe"><h1>Admin panel</h1></div>
+      <div className="vrhListe">
+        <h1>Admin panel</h1>
+        <div className="alatke">
+          <Link className="obrub" to="/profil">Moj nalog</Link>
+          <button type="button" className="obrub" onClick={() => void logout().then(() => notify('Odjavljen si.'))}>Odjavi se</button>
+        </div>
+      </div>
       <div className="brojke">{brojke.map(([b, t]) => <div key={t}><b>{b}</b>{t}</div>)}</div>
       <div className="jezicci" role="group" aria-label="Dio panela">
         {(Object.entries(JEZICCI) as [keyof typeof JEZICCI, string][]).map(([k, t]) => <button key={k} type="button" aria-pressed={jezicak === k} onClick={() => setJezicak(k)}>{t}</button>)}

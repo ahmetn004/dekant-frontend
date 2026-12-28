@@ -19,11 +19,10 @@ p{margin:0}a{color:inherit}button,input{font:inherit;color:inherit}button{cursor
 #scena{position:fixed;inset:0;width:100%;height:100%;height:100lvh;display:block;z-index:0}
 .ucitava{overflow:hidden}
 
-header{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;gap:clamp(16px,2.6vw,36px);padding:14px max(4vw,16px);transition:background .3s}
+header{position:fixed;inset:0 0 auto;z-index:20;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(16px,2.6vw,36px);padding:14px max(4vw,16px);transition:background .3s}
 header.puna{background:rgba(7,8,10,.92)}
-header .znak{margin-right:auto;font-stretch:125%;font-weight:800;font-size:20px;letter-spacing:-.02em;text-decoration:none;padding:10px 0}
+header .znak{justify-self:start;font-stretch:125%;font-weight:800;font-size:20px;letter-spacing:-.02em;text-decoration:none;padding:10px 0}
 header a{text-decoration:none;padding:10px 0}header nav a:hover{text-decoration:underline;text-underline-offset:6px}
-#korpaDugme{min-height:44px;padding:0 18px;border:1px solid rgba(238,240,242,.45);border-radius:6px;background:rgba(7,8,10,.4);font-weight:600}
 main{position:relative;z-index:1}
 #hero{height:100svh;display:flex;align-items:center;padding:0 max(4vw,16px)}
 .heroAkcije{display:flex;flex-wrap:wrap;gap:8px 24px}.heroAkcije .tiho{display:inline-flex;align-items:center}
@@ -32,9 +31,9 @@ main{position:relative;z-index:1}
 #hero p{margin:24px 0 30px;font-size:clamp(17px,1.4vw,21px);color:#cdd2d8;max-width:32ch}
 #ron{height:260svh;pointer-events:none}
 header nav{display:flex;gap:clamp(16px,2.4vw,34px)}header nav a[hidden]{display:none}header [aria-current=page]{text-decoration:underline;text-underline-offset:7px}
-header .ikona{position:relative;width:44px;height:44px;padding:0;display:grid;place-items:center;margin:0 -10px}
+header .ikona{position:relative;width:44px;height:44px;padding:0;display:grid;place-items:center}header .ikone{justify-self:end;display:flex;align-items:center;gap:6px;margin-right:-10px}
 .ikona span{position:absolute;top:1px;right:0;min-width:19px;height:19px;border-radius:10px;background:var(--ambra);color:#0b0c0e;font-size:13px;font-weight:700;line-height:19px;text-align:center;padding:0 4px}.ikona span[hidden]{display:none}
-@media (max-width:760px){header{gap:12px;padding-inline:14px}header .znak{font-size:17px}header .sirok{display:none}header .ikona{margin:0 -7px}#korpaDugme{padding:0 12px}}
+@media (max-width:760px){header{gap:12px;padding-inline:14px}header .znak{font-size:17px}header .sirok{display:none}header .ikone{gap:0}}
 @media (max-width:430px){header .znak{font-size:15px}header{gap:9px;font-size:15px}}
 @media (max-aspect-ratio:17/20){#hero{align-items:flex-end;padding-bottom:max(5svh,28px)}#hero>div{max-width:none}#hero h1{font-size:clamp(38px,11.4vw,76px)}#hero p{margin:14px 0 20px}}
 

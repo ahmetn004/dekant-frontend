@@ -2,7 +2,14 @@
 .preskoci{position:fixed;z-index:80;left:12px;top:-60px;background:var(--svijetla);color:#0b0c0e;padding:12px 18px;border-radius:6px}.preskoci:focus{top:12px}
 body.vrhPun #vrh{background:rgba(7,8,10,.92)}
 header button.ikona{border:0;background:none}
-@media (max-width:430px){header .trazi{display:none}} /* na telefonu nema mjesta, a katalog ima svoju pretragu */
+header .ikona{transition:color .2s}header .ikona:hover{color:var(--ambra)}
+/* pretraga je polje kad ima mjesta, a inače samo ikonica */
+header .trazi em{display:none;font-style:normal}
+@media (min-width:1200px){header button.trazi{display:flex;align-items:center;gap:10px;width:176px;margin:0 6px;padding:0 14px;border:1px solid rgba(238,240,242,.32);border-radius:6px;background:rgba(7,8,10,.4);color:#cdd2d8}header button.trazi:hover{border-color:var(--ambra);color:var(--svijetla)}header .trazi svg{width:20px;height:20px}header .trazi em{display:inline}}
+/* na telefonu meni staje između znaka i ikonica */
+@media (max-width:760px){header{grid-template-columns:auto 1fr auto}header nav{justify-content:center}}
+@media (max-width:400px){header .ikona{width:38px}}
+@media (max-width:350px){header .trazi{display:none}} /* katalog ima svoju pretragu */
 #obavijest{top:auto;right:auto;margin:0;border:0}
 @media (max-width:760px){.jezicci{overflow-x:auto;scrollbar-width:none}.jezicci button{flex:none;white-space:nowrap}}
 img{height:auto} /* width i height na slici samo čuvaju mjesto, a visinu određuje stil */

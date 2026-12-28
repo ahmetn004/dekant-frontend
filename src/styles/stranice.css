@@ -98,10 +98,8 @@ select{color-scheme:dark}
 #uredi form{grid-template-columns:1fr}#uredi .fotka{max-width:240px}#uredi .polja .cetvrt{grid-column:span 2}}
 
 /* telefon */
-#korpaDugme{white-space:nowrap}
 body:has(#filteri.otvoreno) #vrh{display:none}
 @media (max-width:900px){#zatvoriFiltere{box-shadow:0 16px 0 16px var(--ploca)}}
-@media (max-width:480px){#adminVeza{display:none}}
 @media (max-width:760px){
 #pStanja{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px;max-width:100vw}#pStanja button{flex:none}
 .tabela table{min-width:0;display:block}.tabela thead{display:none}.tabela tbody{display:block}

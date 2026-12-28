@@ -70,8 +70,9 @@ function useStoreValue() {
   const refreshUser = useCallback(async () => {
     try {
       if (!getAccessToken()) return;
-      setUser(await authApi.getMe());
-      setWishlistIds((await wishlistApi.get()).map((p) => p._id));
+      const me = await authApi.getMe();
+      setUser(me);
+      setWishlistIds(me.role === 'admin' ? [] : (await wishlistApi.get()).map((p) => p._id));
     } catch {
       if (!getAccessToken()) setUser(null);
     } finally {
@@ -162,9 +163,9 @@ function useStoreValue() {
     qty < 1 ? removeLine(id) : setStored((prev) => prev.map((l) => (l.id === id && 'qty' in l ? { ...l, qty: Math.min(MAX_QTY, qty) } : l)));
 
   const login = async (email: string, password: string) => {
-    await authApi.login(email, password);
-    // ono što je gost označio prije prijave prelazi na nalog
-    await Promise.allSettled(wishlistIds.map((id) => wishlistApi.add(id)));
+    const { role } = await authApi.login(email, password);
+    // ono što je gost označio prije prijave prelazi na nalog, osim kod admina koji nema omiljene
+    if (role !== 'admin') await Promise.allSettled(wishlistIds.map((id) => wishlistApi.add(id)));
     await refreshUser();
   };
   const register = async (payload: RegisterData) => {
@@ -208,6 +209,8 @@ function useStoreValue() {
     setDiscounts, refreshSetDiscounts,
     cart, cartTotal, cartCount, available, addToCart, addSet, removeLine, setQty, submitOrder, lastOrderId,
     wishlistIds, toggleWishlist,
+    // dok se ne zna ko je prijavljen srca se ne crtaju, da adminu ne bljesnu pri učitavanju
+    imaOmiljene: !authLoading && user?.role !== 'admin',
     isCartOpen, setIsCartOpen, isSearchOpen, setIsSearchOpen,
     selectedProduct: products.find((p) => p._id === selectedId) ?? null,
     setSelectedProduct: (p: Product | null) => setSelectedId(p?._id ?? null),
