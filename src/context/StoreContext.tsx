@@ -4,6 +4,7 @@ import type { Order, Product, ProductVariant, SetDiscount, UserProfile } from '.
 import { authApi, getAccessToken, orderApi, productApi, setDiscountApi, wishlistApi } from '../services/api';
 import { cijenaUSetu, popustZa } from '../lib/set';
 import { greska } from '../lib/format';
+import { tr } from '../lib/jezik';
 
 type RegisterData = Parameters<typeof authApi.register>[0];
 type OrderData = Omit<Parameters<typeof orderApi.create>[0], 'items' | 'sets'>;
@@ -22,6 +23,11 @@ interface Dodato { id: string; put: number; vidi: boolean; mjesto: HTMLElement }
 
 const CART_KEY = 'dekantce_korpa';
 const WISHLIST_KEY = 'dekantce_wishlist';
+// Zadnja viđena ponuda, da se strana pri sljedećoj posjeti nacrta odmah, a svježa stiže u pozadini.
+const PONUDA_KEY = 'dekantce_ponuda';
+const PONUDA_VAZI = 24 * 60 * 60 * 1000;
+/** Koliko se čeka da server spremi svježu listu kad je stigla stara */
+const PONOVO_ZA = 15000;
 const MAX_QTY = 10;
 const MAX_ITEMS = 20;
 const MAX_SETS = 5;
@@ -33,13 +39,24 @@ function write(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* pregledač ne dozvoljava čuvanje */ }
 }
 
+interface Ponuda { kad: number; parfemi: Product[]; popusti: SetDiscount[] }
+function sacuvanaPonuda(): Ponuda {
+  const p = read<Partial<Ponuda> | null>(PONUDA_KEY, null);
+  return p?.kad && Date.now() - p.kad < PONUDA_VAZI && Array.isArray(p.parfemi) && Array.isArray(p.popusti) ? p as Ponuda : { kad: 0, parfemi: [], popusti: [] };
+}
+/** kad se mijenja samo uz listu koja je stvarno stigla sa servera */
+const zapamti = (dio: Partial<Ponuda>) => write(PONUDA_KEY, { kad: 0, parfemi: [], popusti: [], ...read<Partial<Ponuda> | null>(PONUDA_KEY, null), ...dio });
+/** Ista lista ostaje isti objekat, da se strana i 3D scena ne crtaju ponovo bez razloga. */
+const akoJeNovo = <T,>(novo: T) => (staro: T) => (JSON.stringify(staro) === JSON.stringify(novo) ? staro : novo);
+
 function useStoreValue() {
+  const [ponuda] = useState(sacuvanaPonuda);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [products, setProducts] = useState<Product[]>(ponuda.parfemi);
+  const [loadingProducts, setLoadingProducts] = useState(!ponuda.parfemi.length);
   const [productsError, setProductsError] = useState('');
-  const [setDiscounts, setSetDiscounts] = useState<SetDiscount[]>([]);
+  const [setDiscounts, setSetDiscounts] = useState<SetDiscount[]>(ponuda.popusti);
   const [stored, setStored] = useState<StoredLine[]>(() => read(CART_KEY, []));
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => read(WISHLIST_KEY, []));
   const [isCartOpen, setCartOpen] = useState(false);
@@ -48,7 +65,7 @@ function useStoreValue() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [message, setMessage] = useState({ text: '', visible: false });
   const [lastOrderId, setLastOrderId] = useState('');
-  const timer = useRef(0);
+  const timer = useRef(0), ponovo = useRef(0);
 
   const zatvoriDodato = useCallback(() => setDodato((d) => d && { ...d, vidi: false }), []);
   const premjestiDodato = useCallback(() => setDodato((d) => d && { ...d, mjesto: document.body }), []);
@@ -70,20 +87,31 @@ function useStoreValue() {
     timer.current = window.setTimeout(() => setMessage((m) => ({ ...m, visible: false })), 3200);
   }, [zatvoriDodato]);
 
-  const refreshProducts = useCallback(async () => {
+  const refreshSetDiscounts = useCallback(async () => {
     try {
-      setProducts(await productApi.listAll());
+      const popusti = await setDiscountApi.list();
+      setSetDiscounts(akoJeNovo(popusti));
+      zapamti({ popusti });
+    } catch { /* bez popusta se slagač seta ne prikazuje */ }
+  }, []);
+
+  const refreshProducts = useCallback(async () => {
+    const ucitaj = async () => {
+      const { items, stara } = await productApi.listAll();
+      setProducts(akoJeNovo(items));
+      zapamti({ kad: Date.now(), parfemi: items });
+      return stara;
+    };
+    clearTimeout(ponovo.current);
+    try {
+      if (await ucitaj()) ponovo.current = window.setTimeout(() => { void refreshSetDiscounts(); ucitaj().catch(() => { /* ostaje lista koja je već prikazana */ }); }, PONOVO_ZA);
       setProductsError('');
     } catch (err) {
       setProductsError(greska(err));
     } finally {
       setLoadingProducts(false);
     }
-  }, []);
-
-  const refreshSetDiscounts = useCallback(async () => {
-    try { setSetDiscounts(await setDiscountApi.list()); } catch { /* bez popusta se slagač seta ne prikazuje */ }
-  }, []);
+  }, [refreshSetDiscounts]);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -154,14 +182,14 @@ function useStoreValue() {
   const addToCart = (product: Product, variant: ProductVariant): boolean => {
     const line = cart.find((l) => l.kind === 'item' && l.variant._id === variant._id);
     if (available(variant) < 1) {
-      notify(variant.stock ? `Na stanju je još ${variant.stock} kom.` : 'Ova veličina nije na stanju.');
+      notify(variant.stock ? tr(`Na stanju je još ${variant.stock} kom.`, `Only ${variant.stock} left in stock.`) : tr('Ova veličina nije na stanju.', 'This size is out of stock.'));
       return false;
     }
     if (line?.kind === 'item') {
-      if (line.qty >= MAX_QTY) { notify(`Najviše ${MAX_QTY} komada iste veličine po narudžbi.`); return false; }
+      if (line.qty >= MAX_QTY) { notify(tr(`Najviše ${MAX_QTY} komada iste veličine po narudžbi.`, `At most ${MAX_QTY} of the same size per order.`)); return false; }
       setStored((prev) => prev.map((l) => (l.id === line.id && 'qty' in l ? { ...l, qty: l.qty + 1 } : l)));
     } else {
-      if (cart.filter((l) => l.kind === 'item').length >= MAX_ITEMS) { notify(`U jednu narudžbu staje najviše ${MAX_ITEMS} različitih stavki.`); return false; }
+      if (cart.filter((l) => l.kind === 'item').length >= MAX_ITEMS) { notify(tr(`U jednu narudžbu staje najviše ${MAX_ITEMS} različitih stavki.`, `One order can have at most ${MAX_ITEMS} different items.`)); return false; }
       setStored((prev) => [...prev, { id: variant._id!, productId: product._id, variantId: variant._id!, qty: 1 }]);
     }
     potvrdiDodato(variant._id!);
@@ -169,7 +197,7 @@ function useStoreValue() {
   };
 
   const addSet = (parts: Dekant[]): boolean => {
-    if (cart.filter((l) => l.kind === 'set').length >= MAX_SETS) { notify(`U jednu narudžbu staje najviše ${MAX_SETS} setova.`); return false; }
+    if (cart.filter((l) => l.kind === 'set').length >= MAX_SETS) { notify(tr(`U jednu narudžbu staje najviše ${MAX_SETS} setova.`, `One order can have at most ${MAX_SETS} sets.`)); return false; }
     const id = `set-${Date.now().toString(36)}`;
     setStored((prev) => [...prev, {
       id,
@@ -189,6 +217,9 @@ function useStoreValue() {
     // ono što je gost označio prije prijave prelazi na nalog, osim kod admina koji nema omiljene
     if (role !== 'admin') await Promise.allSettled(wishlistIds.map((id) => wishlistApi.add(id)));
     await refreshUser();
+    // gost je možda gledao listu iz keša, a pred narudžbu cijene i zalihe moraju biti svježe
+    void refreshProducts();
+    void refreshSetDiscounts();
     return role;
   };
   const register = async (payload: RegisterData) => {

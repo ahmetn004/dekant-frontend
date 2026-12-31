@@ -18,6 +18,8 @@ export interface Kadar {
 export interface Scena {
   crtaj(ms: number, kadar: Kadar): number;
   postavi(lista: ScenaParfem[]): Promise<void>;
+  /** Počinje učitavanje bočica iz 3D kataloga. Poziva se kad kupac krene u njega. */
+  pripremi(): void;
   mjeri(): void;
   snimi(parfem: ScenaParfem, ml: number): string;
   skoci(redni: number, ml: number): void;

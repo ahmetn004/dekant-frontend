@@ -143,8 +143,10 @@ export const authApi = {
 // --- PRODUCTS SERVIS ---
 export const productApi = {
   async list(params?: Record<string, string | number | boolean>) {
-    const { data } = await api.get('/products', { params });
+    const { data, headers } = await api.get('/products', { params });
     return {
+      /** Vercel je dao sačuvan odgovor, a svjež tek traži od servera. */
+      stara: headers['x-vercel-cache'] === 'STALE',
       items: data.data as Product[],
       total: data.total as number,
       page: data.page as number,
@@ -157,7 +159,8 @@ export const productApi = {
     const rest = await Promise.all(
       Array.from({ length: Math.max(0, first.pages - 1) }, (_, i) => productApi.list({ limit: 50, page: i + 2 }))
     );
-    return [first, ...rest].flatMap((page) => page.items);
+    const strane = [first, ...rest];
+    return { items: strane.flatMap((page) => page.items), stara: strane.some((page) => page.stara) };
   },
   async getBrands() {
     const { data } = await api.get('/products/brands');

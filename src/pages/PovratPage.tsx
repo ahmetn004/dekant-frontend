@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { Kontakt, PravniDokument, Tabela } from '../components/PravniDokument';
 import type { Dio } from '../components/PravniDokument';
 import { ADRESA_FIRME, FIRMA } from '../lib/firma';
+import { engleski } from '../lib/jezik';
+import { PovratEn } from './en/PovratEn';
 
 const SLUCAJEVI = [
   ['Otkažeš prije slanja', 'Sve što je plaćeno', 'Bez odlaganja', 'Nema vraćanja'],
@@ -65,5 +67,6 @@ const DIJELOVI: Dio[] = [
 ];
 
 export function PovratPage() {
+  if (engleski) return <PovratEn />;
   return <PravniDokument naslov="Povrat robe i novca" uvod={<p>Ovdje piše kada možeš vratiti robu, kako prijaviti nedostatak i kad ti vraćamo novac. Strana je dio <Link to="/uslovi">Uslova korišćenja</Link>.</p>} dijelovi={DIJELOVI} />;
 }

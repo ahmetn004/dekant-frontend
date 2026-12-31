@@ -3,6 +3,7 @@ import { useStore } from '../context/StoreContext';
 import { bezKvacica, rsd, sadrzi, velicine } from '../lib/format';
 import { Dijalog } from './Dijalog';
 import { Foto } from './Foto';
+import { tr } from '../lib/jezik';
 
 function Rezultati({ zatvori }: { zatvori: () => void }) {
   const { products, setSelectedProduct } = useStore();
@@ -10,8 +11,8 @@ function Rezultati({ zatvori }: { zatvori: () => void }) {
   const lista = products.filter((p) => sadrzi(p, upit)).slice(0, bezKvacica(upit.trim()) ? 8 : 6);
   return (
     <>
-      <label className="polje">Pretraga<input type="search" autoFocus value={upit} onChange={(e) => setUpit(e.target.value)} placeholder="Naziv, kuća ili nota" /></label>
-      <ul aria-label="Rezultati">
+      <label className="polje">{tr('Pretraga', 'Search')}<input type="search" autoFocus value={upit} onChange={(e) => setUpit(e.target.value)} placeholder={tr('Naziv, kuća ili nota', 'Name, house or note')} /></label>
+      <ul aria-label={tr('Rezultati', 'Results')}>
         {lista.map((p) => {
           const najniza = Math.min(...velicine(p).map((v) => v.price));
           return (
@@ -19,13 +20,13 @@ function Rezultati({ zatvori }: { zatvori: () => void }) {
               <button type="button" onClick={() => { zatvori(); setSelectedProduct(p); }}>
                 <Foto product={p} sirina={48} visina={64} />
                 <span><b>{p.name}</b>{p.brand}</span>
-                {Number.isFinite(najniza) && <span className="podaci">od {rsd(najniza)}</span>}
+                {Number.isFinite(najniza) && <span className="podaci">{tr('od', 'from')} {rsd(najniza)}</span>}
               </button>
             </li>
           );
         })}
       </ul>
-      {lista.length === 0 && <p className="podaci" role="status">Nema parfema za „{upit}”. Probaj notu, npr. vanila.</p>}
+      {lista.length === 0 && <p className="podaci" role="status">{tr(`Nema parfema za „${upit}”. Probaj notu, npr. vanila.`, `No perfumes for “${upit}”. Try a note, e.g. vanilla.`)}</p>}
     </>
   );
 }
@@ -33,5 +34,5 @@ function Rezultati({ zatvori }: { zatvori: () => void }) {
 export function SearchModal() {
   const { isSearchOpen, setIsSearchOpen } = useStore();
   const zatvori = () => setIsSearchOpen(false);
-  return <Dijalog id="pretraga" naslov="Pretraga" otvoren={isSearchOpen} naZatvori={zatvori}><Rezultati zatvori={zatvori} /></Dijalog>;
+  return <Dijalog id="pretraga" naslov={tr('Pretraga', 'Search')} otvoren={isSearchOpen} naZatvori={zatvori}><Rezultati zatvori={zatvori} /></Dijalog>;
 }

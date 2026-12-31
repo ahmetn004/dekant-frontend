@@ -3,11 +3,12 @@ import type { RefObject } from 'react';
 import type { Gender, HouseType, Product, ProductVariant, ScentFamily } from '../../types/perfume';
 import { productApi } from '../../services/api';
 import { useStore } from '../../context/StoreContext';
-import { KONCENTRACIJA, KUCA, MIRISI, POL, greska } from '../../lib/format';
+import { KONCENTRACIJA, KUCA, MIRIS, POL, greska } from '../../lib/format';
 import { izrez } from '../../lib/modeli';
 import { pripremiSliku } from '../../lib/slika';
 import { Dijalog } from '../Dijalog';
 import { Foto } from '../Foto';
+import { tr } from '../../lib/jezik';
 
 const nasumicno = (od: number, doBroja: number) => String(od + Math.floor(Math.random() * (doBroja - od + 1)));
 const uNiz = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
@@ -43,7 +44,7 @@ function Pregled3D({ blob, boja, naBoju }: { blob: Blob; boja: string; naBoju: (
     let vazi = true;
     void (async () => {
       const [{ izrezi }, b] = await Promise.all([import('../../scena/izrez.js'), createImageBitmap(blob)]);
-      const z = izrezi(b);
+      const z = await izrezi(b);
       b.close();
       if (!vazi) return;
       setSlika(z && z.platno.toDataURL('image/webp', .85));
@@ -53,8 +54,8 @@ function Pregled3D({ blob, boja, naBoju }: { blob: Blob; boja: string; naBoju: (
     return () => { vazi = false; };
   }, [blob]);
   if (slika === undefined) return null;
-  if (!slika) return <p className="podaci" role="status">Boca se ne može izdvojiti iz ove slike, pa će se u 3D katalogu vidjeti cijela slika. Najbolje je da boca stoji uspravno, sama i na sredini.</p>;
-  return <figure className="pregled3d"><div style={{ background: `radial-gradient(circle at 60% 45%, ${boja}66, #0a0b0d 75%)` }}><img src={slika} alt="Izrezana boca" /></div><figcaption>Ovako se uklapa u 3D katalogu</figcaption></figure>;
+  if (!slika) return <p className="podaci" role="status">{tr('Boca se ne može izdvojiti iz ove slike, pa će se u 3D katalogu vidjeti cijela slika. Najbolje je da boca stoji uspravno, sama i na sredini.', 'The bottle can’t be cut out of this image, so the 3D catalogue will show the whole image. It works best when the bottle stands upright, alone and in the centre.')}</p>;
+  return <figure className="pregled3d"><div style={{ background: `radial-gradient(circle at 60% 45%, ${boja}66, #0a0b0d 75%)` }}><img src={slika} alt={tr('Izrezana boca', 'Cut-out bottle')} /></div><figcaption>{tr('Ovako se uklapa u 3D katalogu', 'This is how it fits in the 3D catalogue')}</figcaption></figure>;
 }
 
 function Forma({ product: x, kuce, izmjenaRef, naKraj }: { product: Product | null; kuce: string[]; izmjenaRef: RefObject<boolean>; naKraj: (poruka?: string) => Promise<void> }) {
@@ -92,9 +93,9 @@ function Forma({ product: x, kuce, izmjenaRef, naKraj }: { product: Product | nu
   };
 
   const sacuvaj = async () => {
-    if (!f.name.trim()) { setPogresno('Upiši naziv parfema.'); return; }
-    if (!f.brand.trim()) { setPogresno('Upiši kuću.'); return; }
-    if (!x && !slika) { setPogresno('Dodaj sliku parfema.'); return; }
+    if (!f.name.trim()) { setPogresno(tr('Upiši naziv parfema.', 'Enter the perfume name.')); return; }
+    if (!f.brand.trim()) { setPogresno(tr('Upiši kuću.', 'Enter the house.')); return; }
+    if (!x && !slika) { setPogresno(tr('Dodaj sliku parfema.', 'Add a perfume image.')); return; }
     const izvor = sacuvan?.variants ?? [];
     const red = (staro: ProductVariant | undefined, type: ProductVariant['type'], volumeMl: number, cijena: string, komada: string): ProductVariant[] => {
       if (!cijena.trim()) return []; // bez cijene se ta veličina ne prodaje
@@ -102,8 +103,8 @@ function Forma({ product: x, kuce, izmjenaRef, naKraj }: { product: Product | nu
     };
     const d5 = izvor.find((v) => v.type === 'dekant' && v.volumeMl === 5), d10 = izvor.find((v) => v.type === 'dekant' && v.volumeMl === 10), b = izvor.find((v) => v.type === 'original');
     const nove = [...red(d5, 'dekant', 5, f.c5, f.k5), ...red(d10, 'dekant', 10, f.c10, f.k10), ...red(b, 'original', Number(f.bml), f.cb, f.kb)];
-    if (!nove.length) { setPogresno('Upiši cijenu bar za jednu veličinu.'); return; }
-    if (nove.some((v) => !(v.price > 0) || !(v.stock >= 0) || !(v.volumeMl > 0))) { setPogresno('Cijena mora biti veća od 0, a broj komada 0 ili više.'); return; }
+    if (!nove.length) { setPogresno(tr('Upiši cijenu bar za jednu veličinu.', 'Enter a price for at least one size.')); return; }
+    if (nove.some((v) => !(v.price > 0) || !(v.stock >= 0) || !(v.volumeMl > 0))) { setPogresno(tr('Cijena mora biti veća od 0, a broj komada 0 ili više.', 'The price must be more than 0 and the quantity 0 or more.')); return; }
     // ostale veličine, npr. dekant od 2 ml, ostaju kakve jesu
     const ostale = izvor.filter((v) => v !== d5 && v !== d10 && v !== b).map(({ _id, label, type, volumeMl, price, stock, isActive }) => ({ _id, label, type, volumeMl, price, stock, isActive }));
     const { name, brand, gender, houseType, concentration, scentFamily, accentColor, liquidColor, description, isActive } = f;
@@ -116,7 +117,7 @@ function Forma({ product: x, kuce, izmjenaRef, naKraj }: { product: Product | nu
       const p = sacuvan ? await productApi.update(sacuvan._id, podaci) : await productApi.create(podaci);
       setSacuvan(p);
       if (slika) await productApi.setImage(p._id, slika.blob);
-      await naKraj(`${p.name}${x ? ': sačuvano.' : ' je dodan.'}`);
+      await naKraj(`${p.name}${x ? tr(': sačuvano.', ': saved.') : tr(' je dodan.', ' has been added.')}`);
     } catch (err) { setPogresno(greska(err)); setCuva(false); }
   };
 
@@ -129,34 +130,34 @@ function Forma({ product: x, kuce, izmjenaRef, naKraj }: { product: Product | nu
 
   return (
     <form noValidate onSubmit={(e) => { e.preventDefault(); void sacuvaj(); }}>
-      <h2>{x ? 'Uredi parfem' : 'Novi parfem'}</h2>
+      <h2>{x ? tr('Uredi parfem', 'Edit perfume') : tr('Novi parfem', 'New perfume')}</h2>
       <div
         className={`fotka${prevuci ? ' prevuci' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setPrevuci(true); }} onDragLeave={() => setPrevuci(false)}
         onDrop={(e) => { e.preventDefault(); setPrevuci(false); void uzmi(e.dataTransfer.files[0]); }}
       >
-        {slika ? <img src={slika.url} alt="Izabrana slika" /> : x ? <Foto product={x} alt={x.name} odmah /> : <span className="bezSlike">Prevuci sliku ovdje</span>}
-        <label className="obrub"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { void uzmi(e.target.files?.[0]); e.target.value = ''; }} /><span>{x || slika ? 'Zamijeni sliku' : 'Dodaj sliku'}</span></label>
+        {slika ? <img src={slika.url} alt={tr('Izabrana slika', 'Selected image')} /> : x ? <Foto product={x} alt={x.name} odmah /> : <span className="bezSlike">{tr('Prevuci sliku ovdje', 'Drag an image here')}</span>}
+        <label className="obrub"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { void uzmi(e.target.files?.[0]); e.target.value = ''; }} /><span>{x || slika ? tr('Zamijeni sliku', 'Replace image') : tr('Dodaj sliku', 'Add image')}</span></label>
         {slika && !izrez({ name: f.name }) && <Pregled3D key={slika.url} blob={slika.blob} boja={f.accentColor} naBoju={(b) => { if (f.accentColor !== predlozena) return; setPredlozena(b); setF({ ...f, accentColor: b }); }} />}
       </div>
       <div className="polja">
-        {tekst('name', 'Naziv', '', 'text', { maxLength: 150 })}
-        {tekst('brand', 'Kuća', '', 'text', { list: 'kuceL', maxLength: 100 })}
+        {tekst('name', tr('Naziv', 'Name'), '', 'text', { maxLength: 150 })}
+        {tekst('brand', tr('Kuća', 'House'), '', 'text', { list: 'kuceL', maxLength: 100 })}
         <datalist id="kuceL">{kuce.map((k) => <option key={k} value={k} />)}</datalist>
-        {izbor('gender', 'Za koga', Object.entries(POL))}
-        {izbor('houseType', 'Vrsta kuće', Object.entries(KUCA))}
-        {tekst('c5', '5 ml, RSD', 'cetvrt', 'number')}{tekst('k5', 'Komada', 'cetvrt', 'number')}
-        {tekst('c10', '10 ml, RSD', 'cetvrt', 'number')}{tekst('k10', 'Komada', 'cetvrt', 'number')}
-        {tekst('bml', 'Cijela boca, ml', 'pola', 'number')}{tekst('cb', 'Boca, RSD', 'cetvrt', 'number')}{tekst('kb', 'Komada', 'cetvrt', 'number')}
-        <p className="podaci">Veličina bez cijene se ne prodaje.</p>
-        {izbor('scentFamily', 'Miris', MIRISI.map((m) => [m, m]))}
-        {tekst('accentColor', 'Boja dima', 'cetvrt', 'color')}{tekst('liquidColor', 'Tečnost', 'cetvrt', 'color')}
-        {izbor('concentration', 'Koncentracija', Object.entries(KONCENTRACIJA).map(([k, t]) => [k, t || 'ostalo']))}
-        {tekst('top', 'Prve note, odvojene zarezom')}{tekst('heart', 'Srednje note')}{tekst('base', 'Bazne note')}
-        <label className="polje">Opis, ako ga imaš<textarea rows={3} maxLength={5000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
-        <label className="red"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />Vidljiv u prodavnici</label>
+        {izbor('gender', tr('Za koga', 'For whom'), Object.entries(POL))}
+        {izbor('houseType', tr('Vrsta kuće', 'House type'), Object.entries(KUCA))}
+        {tekst('c5', '5 ml, RSD', 'cetvrt', 'number')}{tekst('k5', tr('Komada', 'Quantity'), 'cetvrt', 'number')}
+        {tekst('c10', '10 ml, RSD', 'cetvrt', 'number')}{tekst('k10', tr('Komada', 'Quantity'), 'cetvrt', 'number')}
+        {tekst('bml', tr('Cijela boca, ml', 'Full bottle, ml'), 'pola', 'number')}{tekst('cb', tr('Boca, RSD', 'Bottle, RSD'), 'cetvrt', 'number')}{tekst('kb', tr('Komada', 'Quantity'), 'cetvrt', 'number')}
+        <p className="podaci">{tr('Veličina bez cijene se ne prodaje.', 'A size without a price is not sold.')}</p>
+        {izbor('scentFamily', tr('Miris', 'Scent'), Object.entries(MIRIS))}
+        {tekst('accentColor', tr('Boja dima', 'Smoke colour'), 'cetvrt', 'color')}{tekst('liquidColor', tr('Tečnost', 'Liquid'), 'cetvrt', 'color')}
+        {izbor('concentration', tr('Koncentracija', 'Concentration'), Object.entries(KONCENTRACIJA).map(([k, t]) => [k, t || tr('ostalo', 'other')]))}
+        {tekst('top', tr('Prve note, odvojene zarezom', 'Top notes, separated by commas (in Bosnian)'))}{tekst('heart', tr('Srednje note', 'Heart notes'))}{tekst('base', tr('Bazne note', 'Base notes'))}
+        <label className="polje">{tr('Opis, ako ga imaš', 'Description, if you have one')}<textarea rows={3} maxLength={5000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
+        <label className="red"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />{tr('Vidljiv u prodavnici', 'Visible in the shop')}</label>
         <p className="pogresno" role="alert">{pogresno}</p>
-        <div className="kraj"><button className="dugme" disabled={cuva}>{cuva ? 'Čuvam' : x ? 'Sačuvaj' : 'Dodaj parfem'}</button></div>
+        <div className="kraj"><button className="dugme" disabled={cuva}>{cuva ? tr('Čuvam', 'Saving') : x ? tr('Sačuvaj', 'Save') : tr('Dodaj parfem', 'Add perfume')}</button></div>
       </div>
     </form>
   );
@@ -170,15 +171,15 @@ export function FormaParfema({ product, kuce, zatvori, naSacuvano }: { product: 
   const odustani = () => { setPita(false); zatvori(); void naSacuvano(); };
   return (
     <>
-      <Dijalog id="uredi" naslov={product ? 'Uredi parfem' : 'Novi parfem'} otvoren={product !== undefined} naZatvori={() => { if (izmjenaRef.current) setPita(true); else odustani(); }}>
+      <Dijalog id="uredi" naslov={product ? tr('Uredi parfem', 'Edit perfume') : tr('Novi parfem', 'New perfume')} otvoren={product !== undefined} naZatvori={() => { if (izmjenaRef.current) setPita(true); else odustani(); }}>
         <Forma product={product ?? null} kuce={kuce} izmjenaRef={izmjenaRef} naKraj={async (t) => { await naSacuvano(); setPita(false); zatvori(); if (t) notify(t); }} />
       </Dijalog>
-      <Dijalog id="odbaci" naslov="Nesačuvane izmjene" dugme={false} otvoren={pita} naZatvori={() => setPita(false)}>
-        <h2>Izmjene nisu sačuvane</h2>
-        <p>Ako sada zatvoriš, ono što je upisano se gubi.</p>
+      <Dijalog id="odbaci" naslov={tr('Nesačuvane izmjene', 'Unsaved changes')} dugme={false} otvoren={pita} naZatvori={() => setPita(false)}>
+        <h2>{tr('Izmjene nisu sačuvane', 'Your changes are not saved')}</h2>
+        <p>{tr('Ako sada zatvoriš, ono što je upisano se gubi.', 'If you close now, what you entered will be lost.')}</p>
         <div>
-          <button type="button" className="obrub" onClick={odustani}>Odbaci</button>
-          <button type="button" className="dugme" onClick={() => setPita(false)}>Nastavi</button>
+          <button type="button" className="obrub" onClick={odustani}>{tr('Odbaci', 'Discard')}</button>
+          <button type="button" className="dugme" onClick={() => setPita(false)}>{tr('Nastavi', 'Keep editing')}</button>
         </div>
       </Dijalog>
     </>

@@ -2,16 +2,17 @@ import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { ADRESA_FIRME, FIRMA, VAZI_OD } from '../lib/firma';
+import { engleski, tr } from '../lib/jezik';
 
 export interface Dio { id: string; naslov: string; tekst: ReactNode }
 
-const DOKUMENTI = [['/uslovi', 'Uslovi korišćenja'], ['/povrat', 'Povrat robe i novca'], ['/privatnost', 'Politika privatnosti'], ['/licenca', 'Licenca (EULA)']] as const;
+const DOKUMENTI = [['/uslovi', tr('Uslovi korišćenja', 'Terms of use')], ['/povrat', tr('Povrat robe i novca', 'Returns and refunds')], ['/privatnost', tr('Politika privatnosti', 'Privacy policy')], ['/licenca', tr('Licenca (EULA)', 'Licence (EULA)')]] as const;
 
 /** Podaci o prodavcu, samo oni koji su upisani u lib/firma.ts */
 export function PodaciFirme() {
   const redovi = [
-    ['Prodavac', FIRMA.naziv], ['Vlasnik', FIRMA.vlasnik], ['Adresa', ADRESA_FIRME],
-    ['Matični broj', FIRMA.maticniBroj], ['PIB', FIRMA.pib], ['Telefon', FIRMA.telefon],
+    [tr('Prodavac', 'Seller'), FIRMA.naziv], [tr('Vlasnik', 'Owner'), FIRMA.vlasnik], [tr('Adresa', 'Address'), ADRESA_FIRME],
+    [tr('Matični broj', 'Registration number'), FIRMA.maticniBroj], [tr('PIB', 'Tax number'), FIRMA.pib], [tr('Telefon', 'Phone'), FIRMA.telefon],
   ].filter(([, v]) => v);
   return (
     <dl className="firma">
@@ -25,9 +26,9 @@ export function PodaciFirme() {
 export function Kontakt() {
   return (
     <>
-      {FIRMA.email && <>emailom na <a href={`mailto:${FIRMA.email}`}>{FIRMA.email}</a>{FIRMA.telefon ? ', ' : ' ili '}</>}
-      {FIRMA.telefon && <>telefonom {FIRMA.telefon} ili </>}
-      pismom na adresu {FIRMA.naziv}, {FIRMA.vlasnik}, {ADRESA_FIRME}
+      {FIRMA.email && <>{tr('emailom na', 'by email at')} <a href={`mailto:${FIRMA.email}`}>{FIRMA.email}</a>{FIRMA.telefon ? ', ' : tr(' ili ', ' or ')}</>}
+      {FIRMA.telefon && <>{tr('telefonom', 'by phone at')} {FIRMA.telefon} {tr('ili', 'or')} </>}
+      {tr('pismom na adresu', 'by post to')} {FIRMA.naziv}, {FIRMA.vlasnik}, {ADRESA_FIRME}
     </>
   );
 }
@@ -47,13 +48,13 @@ export function PravniDokument({ naslov, uvod, dijelovi }: { naslov: string; uvo
   useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
   return (
     <main id="main" className="strana pravno">
-      <nav className="cipovi" aria-label="Pravni dokumenti">{DOKUMENTI.map(([put, t]) => <NavLink key={put} className="obrub" to={put}>{t}</NavLink>)}</nav>
+      <nav className="cipovi" aria-label={tr('Pravni dokumenti', 'Legal documents')}>{DOKUMENTI.map(([put, t]) => <NavLink key={put} className="obrub" to={put}>{t}</NavLink>)}</nav>
       <h1>{naslov}</h1>
-      <p className="podaci">Važi od {VAZI_OD}</p>
+      <p className="podaci">{tr('Važi od', 'Valid from')} {VAZI_OD}</p>
       <div className="pravnoRad">
-        <nav aria-label="Sadržaj"><ol>{dijelovi.map((d) => <li key={d.id}><a href={`#${d.id}`}>{d.naslov}</a></li>)}</ol></nav>
+        <nav aria-label={tr('Sadržaj', 'Contents')}><ol>{dijelovi.map((d) => <li key={d.id}><a href={`#${d.id}`}>{d.naslov}</a></li>)}</ol></nav>
         <div>
-          <div className="pravniTekst">{uvod}</div>
+          <div className="pravniTekst">{uvod}{engleski && <p>This is a translation. If it differs from the Bosnian version, the Bosnian version applies.</p>}</div>
           {dijelovi.map((d, i) => <section key={d.id} id={d.id} className="pravniTekst"><h2>{i + 1}. {d.naslov}</h2>{d.tekst}</section>)}
         </div>
       </div>

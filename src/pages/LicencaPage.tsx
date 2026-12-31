@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { Kontakt, PravniDokument } from '../components/PravniDokument';
 import type { Dio } from '../components/PravniDokument';
 import { ADRESA_FIRME, FIRMA } from '../lib/firma';
+import { engleski } from '../lib/jezik';
+import { LicencaEn } from './en/LicencaEn';
 
 const DIJELOVI: Dio[] = [
   { id: 'dozvola', naslov: 'Šta smiješ', tekst: <p>Dajemo ti besplatnu, neisključivu i neprenosivu dozvolu da koristiš sajt, 3D katalog, slagač seta i savjetnik za svoje potrebe i za kupovinu. Dozvola važi dok koristiš sajt u skladu sa ovom licencom.</p> },
@@ -38,5 +40,6 @@ const DIJELOVI: Dio[] = [
 ];
 
 export function LicencaPage() {
+  if (engleski) return <LicencaEn />;
   return <PravniDokument naslov="Licenca za korišćenje" uvod={<p>Ovo je ugovor sa krajnjim korisnikom (EULA) između tebe i prodavca {FIRMA.naziv}, vlasnik {FIRMA.vlasnik}, {ADRESA_FIRME}. Odnosi se na sajt i sve što je na njemu, a kupovinu uređuju <Link to="/uslovi">Uslovi korišćenja</Link>.</p>} dijelovi={DIJELOVI} />;
 }

@@ -3,6 +3,8 @@ import { Kontakt, PodaciFirme, PravniDokument } from '../components/PravniDokume
 import type { Dio } from '../components/PravniDokument';
 import { FIRMA } from '../lib/firma';
 import { BESPLATNA_DOSTAVA_OD, DOSTAVA, rsd } from '../lib/format';
+import { engleski } from '../lib/jezik';
+import { UsloviEn } from './en/UsloviEn';
 
 const DIJELOVI: Dio[] = [
   { id: 'prodavac', naslov: 'Ko prodaje', tekst: <PodaciFirme /> },
@@ -69,6 +71,7 @@ const DIJELOVI: Dio[] = [
 ];
 
 export function UsloviPage() {
+  if (engleski) return <UsloviEn />;
   return (
     <PravniDokument
       naslov="Uslovi korišćenja"

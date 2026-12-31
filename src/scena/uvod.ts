@@ -1,5 +1,7 @@
 // Uvod: naziv se puni parfemom dok se početna učitava, zatim kamera prolazi kroz slovo T u hero.
 const RIJEC = 'DEKANTCE';
+/** Najviše ms od početka do otvaranja, i kad 3D još nije spreman */
+const NAJDUZE = 3500;
 const FONT = '800 expanded 100px Archivo, "Arial Black", sans-serif';
 
 /** v ide od 0 do 1 dok se uvod otvara. Scena po njemu približava kameru. */
@@ -21,7 +23,7 @@ export function pokreniUvod(platno: HTMLCanvasElement, miran: boolean, naKraju: 
   const sloj = document.createElement('canvas');
   const s = sloj.getContext('2d')!;
   const prekid = new AbortController();
-  let W = 0, H = 0, cilj = 0, sad = 0, otvara = 0, spreman = false, t0 = performance.now(), pomak = t0, okvir = 0;
+  let W = 0, H = 0, cilj = 0, sad = 0, otvara = 0, spreman = false, t0 = performance.now(), okvir = 0;
 
   const mjeri = () => {
     const d = Math.min(devicePixelRatio || 1, 2);
@@ -33,25 +35,25 @@ export function pokreniUvod(platno: HTMLCanvasElement, miran: boolean, naKraju: 
   addEventListener('resize', mjeri, { signal: prekid.signal });
   document.documentElement.classList.add('ucitava');
 
-  // otvori i kad učitavanje stane
-  const cuvar = setInterval(() => { if (performance.now() - pomak > 20000) otvori(); }, 1000);
+  // na sporoj vezi se ne čeka 3D: strana se otvori, a scena se pojavi kad stigne
+  const cuvar = setTimeout(otvori, NAJDUZE);
 
   function ugasi() {
     cancelAnimationFrame(okvir);
-    clearInterval(cuvar);
+    clearTimeout(cuvar);
     prekid.abort();
     document.documentElement.classList.remove('ucitava');
   }
-  function otvori() { cilj = 1; spreman = true; clearInterval(cuvar); }
+  function otvori() { cilj = 1; spreman = true; clearTimeout(cuvar); }
 
   function crtaj(ms: number) {
     okvir = requestAnimationFrame(crtaj);
-    sad += (cilj - sad) * .055;
+    sad += (cilj - sad) * .09;
     const t = (ms - t0) / 1000;
     g.font = FONT;
     const sir = g.measureText(RIJEC).width, m = Math.min(W * .84, 1180) / sir, x = (W - sir * m) / 2, y = H / 2 + 35 * m;
-    if (!otvara && spreman && sad > .985 && t > 1.7) otvara = ms;
-    const k = otvara ? Math.min(1, (ms - otvara) / (miran ? 350 : 2300)) : 0;
+    if (!otvara && spreman && sad > .97 && t > 1.4) otvara = ms;
+    const k = otvara ? Math.min(1, (ms - otvara) / (miran ? 350 : 1800)) : 0;
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     g.clearRect(0, 0, W, H); g.fillStyle = '#050608'; g.fillRect(0, 0, W, H);
     if (!k) {
@@ -88,5 +90,5 @@ export function pokreniUvod(platno: HTMLCanvasElement, miran: boolean, naKraju: 
     okvir = requestAnimationFrame(crtaj);
   });
 
-  return { napredak: (v) => { cilj = Math.max(cilj, v); pomak = performance.now(); }, otvori, ugasi };
+  return { napredak: (v) => { cilj = Math.max(cilj, v); }, otvori, ugasi };
 }

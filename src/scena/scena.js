@@ -58,10 +58,11 @@ async function sagradi({ platno, svi, lista, napredak, miran, signal }, naKraju)
   // Parfem sa gotovom izrezanom bocicom je uvijek prikazuje. Ostalima se bocica izreze iz fotografije iz baze,
   // a ako to ne uspije (rez[put] ostane prazan), vidi se cijela fotografija sa mekim ivicama.
   const rez = {}, put = (x) => modeli[x.slug] ? `/img/${x.slug}.webp` : x.slika || '/img/mermer.jpg', oblik = (x) => modeli[x.slug] || rez[put(x)];
-  const izreziTex = (p, t) => { let z = null; try { z = izrezi(t.image); } catch { /* slika sa tudjeg servera se ne smije citati */ } if (!z) return t; t.dispose(); rez[p] = z; return new T.CanvasTexture(z.platno); };
-  const tex = {}; naKraju(() => Object.values(tex).forEach((t) => t?.dispose()));
-  const ucitaj = async (p) => { if (!tex[p]) { let t = await new T.TextureLoader().loadAsync(p); if (!p.startsWith('/img/')) t = izreziTex(p, t); t.colorSpace = T.SRGBColorSpace; t.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy()); tex[p] = t; } return tex[p]; };
-  const poslovi = [...new Set([put(heroP), ...lista.map(put), '/img/mermer.jpg'])]; let gotovo = 0;
+  const izreziTex = async (p, t) => { let z = null; try { z = await izrezi(t.image); } catch { /* slika sa tudjeg servera se ne smije citati */ } if (!z) return t; t.dispose(); rez[p] = z; return new T.CanvasTexture(z.platno); };
+  const tex = {}, uToku = {}; let kraj = false; naKraju(() => { kraj = true; Object.values(tex).forEach((t) => t?.dispose()); });
+  const ucitaj = (p) => uToku[p] ??= (async () => { let t = await new T.TextureLoader().loadAsync(p); if (!p.startsWith('/img/')) t = await izreziTex(p, t); t.colorSpace = T.SRGBColorSpace; t.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy()); if (kraj) t.dispose(); else tex[p] = t; })().catch((e) => { delete uToku[p]; throw e; });
+  // za pocetak treba samo prva bocica i pod, a ostale se ucitavaju u dopuni()
+  const poslovi = [...new Set([put(heroP), '/img/mermer.jpg'])]; let gotovo = 0;
   await Promise.all(poslovi.map(async (p) => { await ucitaj(p).catch(() => console.warn('Slika se ne učitava:', p)); napredak(++gotovo / (poslovi.length + 1)); })); provjeri();
   tex.mermer = tex['/img/mermer.jpg'];
   tex.mermer.wrapS = tex.mermer.wrapT = T.RepeatWrapping;
@@ -208,16 +209,29 @@ async function sagradi({ platno, svi, lista, napredak, miran, signal }, naKraju)
 
   // Katalog u prostoru: lista se mijenja kad kupac izabere vrstu ili kad admin izmijeni parfem.
   let niz = [], stanice = [], boje = []; const gotove = new Map(), kljuc = (x) => [x.slug, x.slika ? x.slika.length + x.slika.slice(-40) : '', x.boja, x.tecnost, x.naziv].join('|');
+  const smjesti = (s, x, i) => { s.x = x; s.g.position.set(i % 2 ? 2.2 : -2.2, 0, Z0 - i * RAZMAK); s.strana(i % 2 ? -1 : 1); s.ul = miran ? 1 : 0; return s; };
   function rasporedi(nova) {
-    for (const s of stanice) s.g.visible = false;
+    for (const s of stanice) if (s) s.g.visible = false;
     niz = nova; boje = niz.map((x) => new T.Color(x.boja));
-    stanice = niz.map((x, i) => { const k = kljuc(x); let s = gotove.get(k); if (!s) { const g = new T.Group(); scena.add(g); s = stanica(x, g); gotove.set(k, s); }
-      s.x = x; s.g.position.set(i % 2 ? 2.2 : -2.2, 0, Z0 - i * RAZMAK); s.strana(i % 2 ? -1 : 1); s.ul = miran ? 1 : 0; return s; });
+    stanice = niz.map((x, i) => { const s = gotove.get(kljuc(x)); return s ? smjesti(s, x, i) : null; });
     if (studio) studio.position.z = zs();
   }
   const zs = () => Z0 - niz.length * RAZMAK - 4;
   let zahtjev = 0; naKraju(() => { zahtjev = -1; });
-  async function postavi(nova) { const moj = ++zahtjev; await Promise.all(nova.map((x) => ucitaj(put(x)).catch(() => {}))); if (moj === zahtjev) rasporedi(nova); }
+  // Bocice iz kataloga se ucitavaju tek kad kupac krene u njega, redom kojim ih kamera srece, i to
+  // po jedna u kadru. Koja jos nije stigla, stanica joj je prazna (null) i pojavi se kad stigne.
+  let trazen = false, kadarRed = Promise.resolve();
+  const uKadru = () => (kadarRed = kadarRed.then(() => new Promise(requestAnimationFrame)));
+  async function dopuni() {
+    const moj = ++zahtjev; let red = 0;
+    const radnik = async () => { while (red < niz.length) { const i = red++, x = niz[i]; if (stanice[i]) continue;
+      await ucitaj(put(x)).catch(() => {}); if (moj !== zahtjev) return; await uKadru(); if (moj !== zahtjev) return;
+      const k = kljuc(x); let s = gotove.get(k); if (!s) { const g = new T.Group(); scena.add(g); s = stanica(x, g); gotove.set(k, s); if (tex[put(x)]) r.initTexture(tex[put(x)]); }
+      stanice[i] = smjesti(s, x, i); } };
+    await Promise.all([radnik(), radnik(), radnik(), radnik()]);
+  }
+  function pripremi() { if (trazen) return; trazen = true; r.compile(ulS, ekran); void dopuni(); }
+  async function postavi(nova) { rasporedi(nova); if (trazen) await dopuni(); }
 
   // ---- studio sa dekantima
   const studio = new T.Group(); scena.add(studio); rasporedi(lista);
@@ -247,7 +261,7 @@ async function sagradi({ platno, svi, lista, napredak, miran, signal }, naKraju)
     if (t < .71) return kadar([[0, pocetak], [.3, [DX, 4.9, 4.2, DX, 1.75, DZ, 0, 0]], [.52, [DX, 3.5, DZ + .42, DX, 1.4, DZ - .02, 0, 0]], [.71, [DX, 1.62, DZ + .02, DX, .2, DZ - .06, 0, 0]]], t);
     return kadar([[.71, [.4, 17, Z0 + 30, .2, 7, Z0 + 12, 0, 0]], [1, izb]], t);
   }
-  const vidljivo = (v) => { let i = -1; stanice.forEach((s, k) => { const d = kam.position.z - s.g.position.z; s.g.visible = v && d > -2 && d < DAL.value + 1; const m = 1 - ss(DAL.value - 6, DAL.value - 1.5, d); for (const e of Object.values(s.d)) { e.visible = m > .02; e.scale.setScalar(Math.max(.02, m)); } if (s.g.visible && d > 3 && i < 0) i = k; if (s.ul < 1) s.ul = Math.min(1, s.ul + .035); s.g.scale.setScalar(.6 + .4 * (1 - (1 - s.ul) ** 3)); }); return i; };
+  const vidljivo = (v) => { let i = -1; stanice.forEach((s, k) => { if (!s) return; const d = kam.position.z - s.g.position.z; s.g.visible = v && d > -2 && d < DAL.value + 1; const m = 1 - ss(DAL.value - 6, DAL.value - 1.5, d); for (const e of Object.values(s.d)) { e.visible = m > .02; e.scale.setScalar(Math.max(.02, m)); } if (s.g.visible && d > 3 && i < 0) i = k; if (s.ul < 1) s.ul = Math.min(1, s.ul + .035); s.g.scale.setScalar(.6 + .4 * (1 - (1 - s.ul) ** 3)); }); return i; };
 
   let studioDrzi = false, otvoren = false, digni = 0;
   let sada = null, zadnje = 0, spori = 0, broj = 0;
@@ -275,7 +289,7 @@ async function sagradi({ platno, svi, lista, napredak, miran, signal }, naKraju)
       for (const d of Object.values(s.d)) { const u = d.userData; if (uzak) { d.visible = d.visible && u.ml === s.bira; d.position.x = s.d[10].position.x; } else if (u.ml === 5) d.position.x = Math.sign(d.position.x) * (s.W / 2 + 1.12); if (u.skok > 0) { u.skok = Math.max(0, u.skok - dt * 1.5); u.y = Math.sin(u.skok * Math.PI) * .42; } u.go.position.y = u.y; u.dolje.position.y = -u.y; u.go.rotation.y = u.dolje.rotation.y = u.rot + (miran ? 0 : Math.sin(t * .5 + i + u.ml) * .16) + (1 - u.skok) * (u.skok > 0 ? Math.PI * 2 : 0); } };
     if (hero.visible) for (const d of Object.values(H0.d)) d.visible = true;
     if (hero.visible) njisi(H0, 0, 0);
-    if (uKat) stanice.forEach((s, i) => { if (s.g.visible) njisi(s, i, sada.stan >= 0 ? clamp((sada.stan - i) * .55, -.3, .3) * (i % 2 ? -1 : 1) : 0); });
+    if (uKat) stanice.forEach((s, i) => { if (s?.g.visible) njisi(s, i, sada.stan >= 0 ? clamp((sada.stan - i) * .55, -.3, .3) * (i % 2 ? -1 : 1) : 0); });
     if (uStudiju) { if (!studioDrzi) { srot += sbrz * dt; sbrz *= Math.exp(-dt * 2.2); if (!miran) srot += Math.sin(t * .6) * .0016; } for (const ml of [10, 5]) { const d = S[ml], u = d.userData, on = ml === sml, k = 1 - Math.exp(-dt * 5); d.position.x += ((on ? 0 : ml === 5 ? .95 : -.95) - d.position.x) * k; d.position.z += ((on ? 1.6 : -.9) - d.position.z) * k; u.go.rotation.y = u.dolje.rotation.y = on ? srot : srot * .3 - .17; u.y += ((on && otvoren ? .6 : 0) - u.y) * k; u.cep.position.y = u.cep2.position.y = geo[ml].gh + u.y; } }
 
     // boja svjetla prati parfem ispred kamere
@@ -295,7 +309,7 @@ async function sagradi({ platno, svi, lista, napredak, miran, signal }, naKraju)
   // prvi crtez unaprijed, da se nista ne ucitava usred skrola
   r.compile(scena, kam); Object.values(tex).forEach((t) => r.initTexture(t)); napredak(1);
   return {
-    crtaj, postavi, mjeri, snimi: (x, ml) => { const u = snimi(x, ml); if (zadnjiP) crtaj(performance.now(), zadnjiP); return u; },
+    crtaj, postavi, pripremi, mjeri, snimi: (x, ml) => { const u = snimi(x, ml); if (zadnjiP) crtaj(performance.now(), zadnjiP); return u; },
     skoci: (i, ml) => { const s = stanice[i], d = s?.d[ml]; if (!s) return; if (d) s.bira = ml; if (!miran) { if (d) d.userData.skok = 1; else s.skokB = 1; } },
     studio: {
       velicina: (ml) => { sml = ml; }, otvori: (v) => { otvoren = v; },

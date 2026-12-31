@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { tr } from '../lib/jezik';
 
 interface Props {
   otvoren: boolean;
@@ -58,7 +59,7 @@ export function Dijalog({ otvoren, naZatvori, id, naslov, dugme = true, children
     >
       {prikazan && (
         <Sadrzaj zivo={otvoren}>
-          {dugme && <button className="zatvori" type="button" onClick={naZatvori}>Zatvori</button>}
+          {dugme && <button className="zatvori" type="button" onClick={naZatvori}>{tr('Zatvori', 'Close')}</button>}
           {children}
         </Sadrzaj>
       )}

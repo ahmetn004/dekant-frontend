@@ -13,6 +13,16 @@ interface Props {
   naGresku: () => void;
 }
 
+/** Paket sa 3D-om je najveći na sajtu, pa kreće odmah, uporedo sa listom parfema i sa slikama prvog kadra. */
+export function pripremiScenu() {
+  for (const src of ['/img/mermer.jpg', '/img/angels.webp']) {
+    const slika = new Image();
+    slika.crossOrigin = 'anonymous'; // isto kao u three.js, da se slika ne preuzme dva puta
+    slika.src = src;
+  }
+  return import('../scena/scena.js');
+}
+
 /** Jedina veza Reacta i 3D scene. Pri izlasku sa strane zaustavlja petlju i oslobađa memoriju. */
 export function Scena3D(props: Props) {
   const drzac = useRef<HTMLDivElement>(null);

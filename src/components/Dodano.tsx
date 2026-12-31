@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../context/StoreContext';
-import { rsd, velicina } from '../lib/format';
+import { rsd, setOd, velicina } from '../lib/format';
 import { Foto } from './Foto';
+import { tr } from '../lib/jezik';
 
 const TRAJE = 5000;
 
@@ -44,15 +45,15 @@ function Kartica() {
       <div className="sta" role="status">
         <Foto product={set ? l.parts[0].product : l.product} sirina={60} visina={76} />
         <div>
-          <span className="uKorpi"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg>Dodano u korpu</span>
-          <b>{set ? `Set, ${l.parts.length} ${l.parts.length < 5 ? 'dekanta' : 'dekanata'}` : l.product.name}</b>
+          <span className="uKorpi"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg>{tr('Dodano u korpu', 'Added to cart')}</span>
+          <b>{set ? setOd(l.parts.length) : l.product.name}</b>
           <span>{set ? rsd(l.total) : `${velicina(l.variant)}, ${rsd(l.variant.price)}`}</span>
-          {!set && l.qty > 1 && <span>U korpi ih je sada {l.qty}.</span>}
+          {!set && l.qty > 1 && <span>{tr(`U korpi ih je sada ${l.qty}.`, `You now have ${l.qty} in the cart.`)}</span>}
         </div>
       </div>
       <div className="radnje">
-        <button type="button" className="obrub" onClick={zatvoriDodato}>Zatvori</button>
-        <button type="button" className="dugme" onClick={() => { setSelectedProduct(null); setIsCartOpen(true); }}>Pogledaj korpu</button>
+        <button type="button" className="obrub" onClick={zatvoriDodato}>{tr('Zatvori', 'Close')}</button>
+        <button type="button" className="dugme" onClick={() => { setSelectedProduct(null); setIsCartOpen(true); }}>{tr('Pogledaj korpu', 'View cart')}</button>
       </div>
     </div>,
     mjesto,

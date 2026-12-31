@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { Product, ProductVariant } from '../types/perfume';
+import type { Product, ProductVariant, ScentFamily } from '../types/perfume';
 import { useStore } from '../context/StoreContext';
-import { KUCA, MIRISI, POL, parfema, rsd, sadrzi, velicine } from '../lib/format';
+import { KUCA, MIRIS, POL, parfema, rsd, sadrzi, velicine } from '../lib/format';
 import { ProductCard } from './ProductCard';
+import { tr } from '../lib/jezik';
 
 type Velicina = number | 'boca';
-const SORT = { tip: 'Po vrsti kuće', naziv: 'Naziv, A do Ž', jeftino: 'Cijena, od najniže', skupo: 'Cijena, od najviše', kuca: 'Kuća, A do Ž' };
+const SORT = { tip: tr('Po vrsti kuće', 'By house type'), naziv: tr('Naziv, A do Ž', 'Name, A to Z'), jeftino: tr('Cijena, od najniže', 'Price, low to high'), skupo: tr('Cijena, od najviše', 'Price, high to low'), kuca: tr('Kuća, A do Ž', 'House, A to Z') };
 const PRAZNO = { kuce: [] as string[], miris: '', min: '', max: '', stanje: false, q: '' };
 const uVelicini = (p: Product, v: Velicina): ProductVariant | undefined =>
   velicine(p).find((x) => (v === 'boca' ? x.type === 'original' : x.type === 'dekant' && x.volumeMl === v));
@@ -53,22 +54,22 @@ export function Prodavnica({ samoOmiljeni = false }: { samoOmiljeni?: boolean })
 
   const cijene = osnova.map(cijena).filter(Boolean);
   const dekanti = [...new Set(osnova.flatMap((p) => velicine(p).filter((v) => v.type === 'dekant').map((v) => v.volumeMl)))].sort((a, b) => a - b);
-  const opcije: [Velicina, string][] = [...(dekanti.length ? dekanti : [5, 10]).map((v): [Velicina, string] => [v, `${v} ml`]), ['boca', 'Cijela boca']];
+  const opcije: [Velicina, string][] = [...(dekanti.length ? dekanti : [5, 10]).map((v): [Velicina, string] => [v, `${v} ml`]), ['boca', tr('Cijela boca', 'Full bottle')]];
   const aktivni: [string, () => void][] = [
     ...(pol ? [[POL[pol as keyof typeof POL], () => uAdresu('pol', '')] as [string, () => void]] : []),
     ...(tip ? [[KUCA[tip as keyof typeof KUCA], () => uAdresu('tip', '')] as [string, () => void]] : []),
-    ...(f.miris ? [[f.miris, () => setF({ ...f, miris: '' })] as [string, () => void]] : []),
+    ...(f.miris ? [[MIRIS[f.miris as ScentFamily], () => setF({ ...f, miris: '' })] as [string, () => void]] : []),
     ...f.kuce.map((k): [string, () => void] => [k, () => setF({ ...f, kuce: f.kuce.filter((x) => x !== k) })]),
-    ...(f.min !== '' ? [[`Od ${rsd(Number(f.min))}`, () => setF({ ...f, min: '' })] as [string, () => void]] : []),
-    ...(f.max !== '' ? [[`Do ${rsd(Number(f.max))}`, () => setF({ ...f, max: '' })] as [string, () => void]] : []),
-    ...(f.stanje ? [['Na stanju', () => setF({ ...f, stanje: false })] as [string, () => void]] : []),
-    ...(f.q ? [[`„${f.q}”`, () => setF({ ...f, q: '' })] as [string, () => void]] : []),
+    ...(f.min !== '' ? [[`${tr('Od', 'From')} ${rsd(Number(f.min))}`, () => setF({ ...f, min: '' })] as [string, () => void]] : []),
+    ...(f.max !== '' ? [[`${tr('Do', 'Up to')} ${rsd(Number(f.max))}`, () => setF({ ...f, max: '' })] as [string, () => void]] : []),
+    ...(f.stanje ? [[tr('Na stanju', 'In stock'), () => setF({ ...f, stanje: false })] as [string, () => void]] : []),
+    ...(f.q ? [[tr(`„${f.q}”`, `“${f.q}”`), () => setF({ ...f, q: '' })] as [string, () => void]] : []),
   ];
 
   const jedan = (ime: string, naslov: string, o: Record<string, string>, izabrano: string, polje: (p: Product) => string, postavi: (v: string) => void): ReactNode => (
     <fieldset>
       <legend>{naslov}</legend>
-      {Object.entries({ '': 'Svi', ...o }).map(([v, t]) => (
+      {Object.entries({ '': tr('Svi', 'All'), ...o }).map(([v, t]) => (
         <label className="red" key={v}><input type="radio" name={ime} checked={izabrano === v} onChange={() => postavi(v)} />{t}<span>{broj(ime, (p) => !v || polje(p) === v)}</span></label>
       ))}
     </fieldset>
@@ -76,10 +77,10 @@ export function Prodavnica({ samoOmiljeni = false }: { samoOmiljeni?: boolean })
   const kartice = (l: Product[]) => <div className="police">{l.map((p) => <ProductCard key={p._id} product={p} variant={uVelicini(p, ml)} />)}</div>;
 
   let sadrzaj: ReactNode;
-  if (loadingProducts) sadrzaj = <p className="nema" role="status">Učitavam parfeme.</p>;
-  else if (productsError && !products.length) sadrzaj = <div className="nema" role="alert"><p>Parfemi se ne učitavaju. {productsError}</p><button type="button" className="obrub" onClick={() => void refreshProducts()}>Pokušaj ponovo</button></div>;
-  else if (samoOmiljeni && !osnova.length) sadrzaj = <div className="nema"><p>Još nemaš omiljenih. Klikni srce na parfemu da ga sačuvaš ovdje.</p><Link className="obrub" to="/katalog">Vidi sve parfeme</Link></div>;
-  else if (!lista.length) sadrzaj = <div className="nema"><p>Nijedan parfem ne odgovara svim filterima.</p><button type="button" className="obrub" onClick={ocisti}>Ukloni filtere</button></div>;
+  if (loadingProducts) sadrzaj = <p className="nema" role="status">{tr('Učitavam parfeme.', 'Loading perfumes.')}</p>;
+  else if (productsError && !products.length) sadrzaj = <div className="nema" role="alert"><p>{tr('Parfemi se ne učitavaju.', 'The perfumes are not loading.')} {productsError}</p><button type="button" className="obrub" onClick={() => void refreshProducts()}>{tr('Pokušaj ponovo', 'Try again')}</button></div>;
+  else if (samoOmiljeni && !osnova.length) sadrzaj = <div className="nema"><p>{tr('Još nemaš omiljenih. Klikni srce na parfemu da ga sačuvaš ovdje.', 'You have no favourites yet. Tap the heart on a perfume to save it here.')}</p><Link className="obrub" to="/katalog">{tr('Vidi sve parfeme', 'See all perfumes')}</Link></div>;
+  else if (!lista.length) sadrzaj = <div className="nema"><p>{tr('Nijedan parfem ne odgovara svim filterima.', 'No perfume matches all the filters.')}</p><button type="button" className="obrub" onClick={ocisti}>{tr('Ukloni filtere', 'Clear filters')}</button></div>;
   else if (sort === 'tip') {
     sadrzaj = Object.entries(KUCA).map(([k, t]) => {
       const g = lista.filter((p) => p.houseType === k);
@@ -90,40 +91,40 @@ export function Prodavnica({ samoOmiljeni = false }: { samoOmiljeni?: boolean })
   return (
     <main id="main" className="strana">
       <div className="vrhListe">
-        <div><h1>{samoOmiljeni ? 'Omiljeni parfemi' : 'Svi parfemi'}</h1><p aria-live="polite">{!loadingProducts && parfema(lista.length)}</p></div>
+        <div><h1>{samoOmiljeni ? tr('Omiljeni parfemi', 'Favourite perfumes') : tr('Svi parfemi', 'All perfumes')}</h1><p aria-live="polite">{!loadingProducts && parfema(lista.length)}</p></div>
         <div className="alatke">
-          <label className="polje">Pretraga<input type="search" placeholder="Naziv ili nota" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></label>
-          <label className="polje">Poredaj<select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORT)}>{Object.entries(SORT).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-          <div className="cipovi" role="group" aria-label="Veličina za cijene">{opcije.map(([v, t]) => <button key={v} type="button" aria-pressed={ml === v} onClick={() => setMl(v)}>{t}</button>)}</div>
-          <button type="button" className="obrub" id="otvoriFiltere" onClick={() => setOtvoreno(true)}>Filteri{aktivni.length > 0 && ` (${aktivni.length})`}</button>
+          <label className="polje">{tr('Pretraga', 'Search')}<input type="search" placeholder={tr('Naziv ili nota', 'Name or note')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></label>
+          <label className="polje">{tr('Poredaj', 'Sort by')}<select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORT)}>{Object.entries(SORT).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+          <div className="cipovi" role="group" aria-label={tr('Veličina za cijene', 'Size for prices')}>{opcije.map(([v, t]) => <button key={v} type="button" aria-pressed={ml === v} onClick={() => setMl(v)}>{t}</button>)}</div>
+          <button type="button" className="obrub" id="otvoriFiltere" onClick={() => setOtvoreno(true)}>{tr('Filteri', 'Filters')}{aktivni.length > 0 && ` (${aktivni.length})`}</button>
         </div>
       </div>
-      {!samoOmiljeni && !jeAdmin && setDiscounts.length > 0 && <Link className="trakaSet" to="/#set"><b>Složi set dekanata po nižoj cijeni</b><span>Izaberi parfeme i popust se sam obračuna</span></Link>}
+      {!samoOmiljeni && !jeAdmin && setDiscounts.length > 0 && <Link className="trakaSet" to="/#set"><b>{tr('Složi set dekanata po nižoj cijeni', 'Build a decant set for less')}</b><span>{tr('Izaberi parfeme i popust se sam obračuna', 'Pick your perfumes and the discount is applied for you')}</span></Link>}
       <div className="raspored">
-        <form id="filteri" className={otvoreno ? 'otvoreno' : undefined} aria-label="Filteri" onSubmit={(e) => { e.preventDefault(); setOtvoreno(false); }} onKeyDown={(e) => { if (e.key === 'Escape') setOtvoreno(false); }}>
-          {jedan('pol', 'Za koga', POL, pol, (p) => p.gender, (v) => uAdresu('pol', v))}
-          {jedan('tip', 'Vrsta kuće', KUCA, tip, (p) => p.houseType, (v) => uAdresu('tip', v))}
+        <form id="filteri" className={otvoreno ? 'otvoreno' : undefined} aria-label={tr('Filteri', 'Filters')} onSubmit={(e) => { e.preventDefault(); setOtvoreno(false); }} onKeyDown={(e) => { if (e.key === 'Escape') setOtvoreno(false); }}>
+          {jedan('pol', tr('Za koga', 'For whom'), POL, pol, (p) => p.gender, (v) => uAdresu('pol', v))}
+          {jedan('tip', tr('Vrsta kuće', 'House type'), KUCA, tip, (p) => p.houseType, (v) => uAdresu('tip', v))}
           <fieldset>
-            <legend>Cijena za {ml === 'boca' ? 'cijelu bocu' : `${ml} ml`}, RSD</legend>
+            <legend>{tr('Cijena za', 'Price for')} {ml === 'boca' ? tr('cijelu bocu', 'a full bottle') : `${ml} ml`}, RSD</legend>
             <div className="dvoje">
-              <label className="polje">Od<input type="number" min="0" step="50" inputMode="numeric" value={f.min} placeholder={String(cijene.length ? Math.min(...cijene) : 0)} onChange={(e) => setF({ ...f, min: e.target.value })} /></label>
-              <label className="polje">Do<input type="number" min="0" step="50" inputMode="numeric" value={f.max} placeholder={String(Math.max(...cijene, 0))} onChange={(e) => setF({ ...f, max: e.target.value })} /></label>
+              <label className="polje">{tr('Od', 'From')}<input type="number" min="0" step="50" inputMode="numeric" value={f.min} placeholder={String(cijene.length ? Math.min(...cijene) : 0)} onChange={(e) => setF({ ...f, min: e.target.value })} /></label>
+              <label className="polje">{tr('Do', 'To')}<input type="number" min="0" step="50" inputMode="numeric" value={f.max} placeholder={String(Math.max(...cijene, 0))} onChange={(e) => setF({ ...f, max: e.target.value })} /></label>
             </div>
           </fieldset>
           <fieldset>
-            <legend>Kuća</legend>
+            <legend>{tr('Kuća', 'House')}</legend>
             {[...new Set(osnova.map((p) => p.brand))].sort((a, b) => a.localeCompare(b, 'bs')).map((k) => (
               <label className="red" key={k}><input type="checkbox" checked={f.kuce.includes(k)} onChange={(e) => setF({ ...f, kuce: e.target.checked ? [...f.kuce, k] : f.kuce.filter((x) => x !== k) })} />{k}<span>{broj('kuce', (p) => p.brand === k)}</span></label>
             ))}
           </fieldset>
-          {jedan('miris', 'Miris', Object.fromEntries(MIRISI.filter((m) => osnova.some((p) => p.scentFamily === m)).map((m) => [m, m])), f.miris, (p) => p.scentFamily, (v) => setF({ ...f, miris: v }))}
-          <label className="red"><input type="checkbox" checked={f.stanje} onChange={(e) => setF({ ...f, stanje: e.target.checked })} />Samo na stanju</label>
-          <button className="dugme" id="zatvoriFiltere">Prikaži parfeme</button>
+          {jedan('miris', tr('Miris', 'Scent'), Object.fromEntries(Object.entries(MIRIS).filter(([m]) => osnova.some((p) => p.scentFamily === m))), f.miris, (p) => p.scentFamily, (v) => setF({ ...f, miris: v }))}
+          <label className="red"><input type="checkbox" checked={f.stanje} onChange={(e) => setF({ ...f, stanje: e.target.checked })} />{tr('Samo na stanju', 'In stock only')}</label>
+          <button className="dugme" id="zatvoriFiltere">{tr('Prikaži parfeme', 'Show perfumes')}</button>
         </form>
         <div>
           <div id="aktivni">
-            {aktivni.map(([t, skini]) => <button key={t} type="button" aria-label={`Ukloni filter ${t}`} onClick={skini}>{t}</button>)}
-            {aktivni.length > 1 && <button type="button" className="sve" onClick={ocisti}>Ukloni sve</button>}
+            {aktivni.map(([t, skini]) => <button key={t} type="button" aria-label={`${tr('Ukloni filter', 'Remove filter')} ${t}`} onClick={skini}>{t}</button>)}
+            {aktivni.length > 1 && <button type="button" className="sve" onClick={ocisti}>{tr('Ukloni sve', 'Clear all')}</button>}
           </div>
           {sadrzaj}
         </div>

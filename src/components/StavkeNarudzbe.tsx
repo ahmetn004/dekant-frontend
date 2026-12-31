@@ -1,5 +1,5 @@
 import type { OrderItem, Product } from '../types/perfume';
-import { rsd, velicina } from '../lib/format';
+import { rsd, setOd, velicina } from '../lib/format';
 import { Foto } from './Foto';
 
 interface Props { stavke: OrderItem[]; parfemi: Product[] }
@@ -42,7 +42,7 @@ export function StavkeNarudzbe({ stavke, parfemi }: Props) {
         const dio = stavke.filter((s) => s.setId === id);
         return (
           <div key={id}>
-            <p className="naslovSeta"><b>Set, {dio.length} {dio.length < 5 ? 'dekanta' : 'dekanata'}</b><b>{rsd(dio.reduce((a, s) => a + s.price * s.quantity, 0))}</b></p>
+            <p className="naslovSeta"><b>{setOd(dio.length)}</b><b>{rsd(dio.reduce((a, s) => a + s.price * s.quantity, 0))}</b></p>
             <ul>{dio.map(red)}</ul>
           </div>
         );

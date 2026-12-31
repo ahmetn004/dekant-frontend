@@ -1,6 +1,8 @@
 /* Osnova, zaglavlje i početna strana. Preuzeto iz dekantce-dizajn/index.html */
-@font-face{font-family:Archivo;src:url(/fonts/archivo-latin-ext-wdth-normal.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0}
-@font-face{font-family:Archivo;src:url(/fonts/archivo-latin-wdth-normal.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212}
+/* č ć đ š ž su u posebnom malom fajlu, a ostala rijetka slova se učitavaju samo ako ih na strani ima */
+@font-face{font-family:Archivo;src:url(/fonts/archivo-latin-ext-wdth-normal.woff2) format("woff2");font-weight:400 800;font-stretch:100% 125%;font-display:swap;unicode-range:U+0100-0105,U+0108-010B,U+010E-010F,U+0112-015F,U+0162-017C,U+017F-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:Archivo;src:url(/fonts/archivo-bs.woff2) format("woff2");font-weight:400 800;font-stretch:100% 125%;font-display:swap;unicode-range:U+0106-0107,U+010C-010D,U+0110-0111,U+0160-0161,U+017D-017E}
+@font-face{font-family:Archivo;src:url(/fonts/archivo-latin.woff2) format("woff2");font-weight:400 800;font-stretch:100% 125%;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212}
 :root{color-scheme:dark;--crna:#07080a;--ploca:#101216;--linija:#2b2f36;--svijetla:#eef0f2;--siva:#a4abb4;--ambra:#e2a04a}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--crna);scroll-padding-top:84px}

@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom';
 import { Kontakt, PodaciFirme, PravniDokument, Tabela } from '../components/PravniDokument';
 import type { Dio } from '../components/PravniDokument';
+import { engleski } from '../lib/jezik';
+import { PrivatnostEn } from './en/PrivatnostEn';
 
+// Engleski prevod je u en/PrivatnostEn.tsx, mijenjaj oba.
 // Tekst opisuje šta kod stvarno radi. Ako dodaš analitiku, slanje emailova ili plaćanje karticom na sajtu, dopuni ga.
 const PODACI = [
   ['Ime, email i lozinka', 'Da napraviš nalog i prijaviš se. Lozinku čuvamo samo u obliku iz kog se ne može pročitati.', 'Ugovor'],
@@ -17,6 +20,8 @@ const U_PREGLEDACU = [
   ['dekantce_access_token', 'Potvrđuje serveru ko je prijavljen.', 'Do odjave, a sam važi 15 minuta'],
   ['dekantce_korpa', 'Pamti šta je u korpi.', 'Dok ne naručiš ili ne obrišeš'],
   ['dekantce_wishlist', 'Pamti omiljene parfeme.', 'Dok ih ne ukloniš ili se ne odjaviš'],
+  ['dekantce_jezik', 'Pamti jezik koji izabereš.', 'Dok ga ne obrišeš'],
+  ['dekantce_ponuda', 'Čuva zadnju viđenu listu parfema i cijena, da se sajt brže otvori.', 'Mijenja se pri svakoj posjeti, a koristi se najviše 24 sata'],
 ];
 
 const DIJELOVI: Dio[] = [
@@ -91,5 +96,6 @@ const DIJELOVI: Dio[] = [
 ];
 
 export function PrivatnostPage() {
+  if (engleski) return <PrivatnostEn />;
   return <PravniDokument naslov="Politika privatnosti" uvod={<p>Ovdje piše koje podatke uzimamo, zašto, ko ih vidi i kako da ih ispraviš ili obrišeš. Važi Zakon o zaštiti podataka o ličnosti („Sl. glasnik RS”, br. 87/2018).</p>} dijelovi={DIJELOVI} />;
 }

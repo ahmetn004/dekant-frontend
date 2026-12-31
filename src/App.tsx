@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { talasNaKlik } from './lib/pokret';
+import { STRANE, pripremiStranu } from './lib/strane';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { SearchModal } from './components/SearchModal';
@@ -9,15 +10,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { Dodano } from './components/Dodano';
 import { PerfumeDetailModal } from './components/PerfumeDetailModal';
 import { HomePage } from './pages/HomePage';
-import { ShopPage } from './pages/ShopPage';
-import { AIAdvisorPage } from './pages/AIAdvisorPage';
-import { WishlistPage } from './pages/WishlistPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { AdminPage } from './pages/AdminPage';
-import { UsloviPage } from './pages/UsloviPage';
-import { PovratPage } from './pages/PovratPage';
-import { PrivatnostPage } from './pages/PrivatnostPage';
-import { LicencaPage } from './pages/LicencaPage';
+import { tr } from './lib/jezik';
 
 function NovaStrana() {
   const { pathname } = useLocation();
@@ -42,27 +35,33 @@ function Obavijest() {
   return <div id="obavijest" role="status" ref={mjesto} popover="manual" className={message.visible ? 'vidi' : undefined}>{message.text}</div>;
 }
 
+/** Čim kupac pređe mišem, dodirne ili fokusira vezu, počinje učitavanje strane na koju ona vodi. */
+function pripremaVeza() {
+  const krenuo = (e: Event) => {
+    const veza = (e.target as Element).closest?.<HTMLAnchorElement>('a[href]');
+    if (veza?.origin === location.origin) pripremiStranu(veza.pathname);
+  };
+  const dogadjaji = ['pointerover', 'pointerdown', 'focusin'];
+  for (const d of dogadjaji) document.addEventListener(d, krenuo, { passive: true });
+  return () => { for (const d of dogadjaji) document.removeEventListener(d, krenuo); };
+}
+
 function AppShell() {
   const { pathname } = useLocation();
   useEffect(talasNaKlik, []);
+  useEffect(pripremaVeza, []);
   return (
     <>
-      <a href="#main" className="preskoci">Preskoči na sadržaj</a>
+      <a href="#main" className="preskoci">{tr('Preskoči na sadržaj', 'Skip to content')}</a>
       <NovaStrana />
       <Header />
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/katalog" element={<ShopPage />} />
-        <Route path="/savjetnik" element={<AIAdvisorPage />} />
-        <Route path="/lista-zelja" element={<WishlistPage />} />
-        <Route path="/profil" element={<ProfilePage />} />
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/uslovi" element={<UsloviPage />} />
-        <Route path="/povrat" element={<PovratPage />} />
-        <Route path="/privatnost" element={<PrivatnostPage />} />
-        <Route path="/licenca" element={<LicencaPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<main id="main" className="strana ceka" aria-busy="true" />}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          {STRANE.map(({ put, Strana }) => <Route key={put} path={put} element={<Strana />} />)}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
       {pathname !== '/admin' && <Footer />}
       <SearchModal />
       <PerfumeDetailModal />
